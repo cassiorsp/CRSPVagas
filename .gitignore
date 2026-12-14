@@ -2,6 +2,7 @@
 .env
 *.pem
 *.key
+*.crt
 
 # Runtime Data
 chrome_profile/
@@ -9,6 +10,8 @@ screenshots/*.png
 curriculos/*.pdf
 !curriculos/.gitkeep
 !screenshots/.gitkeep
+caddy_data/
+caddy_config/
 
 # Rust
 engine-rust/target/
