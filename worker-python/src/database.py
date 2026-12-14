@@ -198,3 +198,30 @@ class DatabaseRepository:
                 )
                 row = cur.fetchone()
                 return row[0] if row else None
+
+    def get_candidate_profile(self) -> Optional[dict[str, Any]]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT profile
+                    FROM candidate_profile
+                    WHERE id = 1
+                    """
+                )
+                row = cur.fetchone()
+                if not row:
+                    return None
+                return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+    def seed_candidate_profile_if_empty(self, profile: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO candidate_profile (id, profile)
+                    VALUES (1, %s::jsonb)
+                    ON CONFLICT (id) DO NOTHING
+                    """,
+                    (json.dumps(profile, ensure_ascii=False),),
+                )

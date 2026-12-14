@@ -238,6 +238,68 @@ async fn handle_health() -> impl IntoResponse {
     (StatusCode::OK, Json(json!({ "status": "ok", "service": "crspvagas-engine" })))
 }
 
+async fn handle_reprocess_job(
+    State(state): State<AppState>,
+    Path(job_id): Path<i32>,
+) -> Response {
+    match commands::reprocessar_vaga(&state, job_id).await {
+        Ok(affected) if affected > 0 => {
+            (StatusCode::OK, Json(json!({ "ok": true, "job_id": job_id }))).into_response()
+        }
+        Ok(_) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": "Vaga não encontrada ou já marcada como Candidatada." })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_reprocess_prefilled(State(state): State<AppState>) -> Response {
+    match commands::reprocessar_pre_preenchidas(&state).await {
+        Ok(affected) => (StatusCode::OK, Json(json!({ "ok": true, "requeued": affected }))).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_get_profile(State(state): State<AppState>) -> Response {
+    match queries::obter_perfil_candidato(&state).await {
+        Ok(Some(profile)) => (StatusCode::OK, Json(profile)).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Perfil ainda não inicializado." })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": e })),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_save_profile(
+    State(state): State<AppState>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    match commands::salvar_perfil_candidato(&state, payload).await {
+        Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": e })),
+        )
+            .into_response(),
+    }
+}
+
 pub fn build_router(state: AppState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -251,13 +313,17 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/health", get(handle_health))
         // Commands (CQRS Write)
         .route("/api/commands/scan", post(handle_scan))
+        .route("/api/commands/jobs/reprocess-prefilled", post(handle_reprocess_prefilled))
+        .route("/api/commands/jobs/:id/reprocess", post(handle_reprocess_job))
         .route("/api/commands/jobs/:id/complete", post(handle_complete_job))
+        .route("/api/commands/profile", put(handle_save_profile))
         .route("/api/commands/accounts", post(handle_save_account))
         .route("/api/commands/accounts/:id", put(handle_update_account))
         .route("/api/commands/accounts/:id", delete(handle_delete_account))
         .route("/api/commands/secrets", post(handle_save_secret))
         // Queries (CQRS Read)
         .route("/api/queries/dashboard", get(handle_dashboard))
+        .route("/api/queries/profile", get(handle_get_profile))
         .route("/api/queries/jobs", get(handle_list_jobs))
         .route("/api/queries/search-runs", get(handle_list_search_runs))
         .route("/api/queries/accounts", get(handle_list_accounts))

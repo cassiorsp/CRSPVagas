@@ -111,6 +111,15 @@
         >
           Adicionar Credencial Manual
         </button>
+        <button
+          id="tab-profile"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'profile' ? 'true' : 'false'"
+          @click="activeTab = 'profile'"
+        >
+          Meu Perfil e Pretensão
+        </button>
       </nav>
     </div>
 
@@ -138,6 +147,14 @@
             <option value="recent_desc">Mais recentes</option>
             <option value="score_asc">Menor pontuação</option>
           </select>
+          <button
+            type="button"
+            class="btn btn-sm btn-secondary"
+            :disabled="reprocessingBulk"
+            @click="askReprocessBulk"
+          >
+            {{ reprocessingBulk ? 'Reprocessando...' : 'Revisar Pré-preenchidas' }}
+          </button>
         </div>
       </div>
 
@@ -206,6 +223,15 @@
                 </a>
                 <button type="button" class="btn btn-sm btn-secondary" @click="openAudit(job)">
                   Auditar
+                </button>
+                <button
+                  v-if="job.status !== 'APPLIED' && job.status !== 'NEW'"
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  :disabled="reprocessingId === job.id"
+                  @click="reprocessJob(job.id)"
+                >
+                  {{ reprocessingId === job.id ? 'Reenviando...' : 'Reanalisar' }}
                 </button>
                 <button
                   v-if="job.status !== 'APPLIED'"
@@ -316,7 +342,19 @@
           </thead>
           <tbody>
             <tr v-for="acc in accounts" :key="acc.id">
-              <td><strong>{{ acc.domain }}</strong></td>
+              <td>
+                <a class="domain-link" :href="'https://' + acc.domain" target="_blank" rel="noopener">
+                  <strong>{{ acc.domain }}</strong>
+                </a>
+                <div>
+                  <span
+                    class="origin-badge"
+                    :class="isAutoAccount(acc) ? 'origin-auto' : 'origin-manual'"
+                  >
+                    {{ isAutoAccount(acc) ? 'Auto-cadastro' : 'Manual' }}
+                  </span>
+                </div>
+              </td>
               <td>{{ acc.email }}</td>
               <td>
                 <span class="status-badge" :class="acc.imap_verified ? 'st-applied' : 'st-needs_review'">
@@ -433,6 +471,190 @@
       </form>
     </section>
 
+    <!-- Aba 5: Meu Perfil e Pretensão -->
+    <section
+      v-show="activeTab === 'profile'"
+      role="tabpanel"
+      aria-labelledby="tab-profile"
+      class="panel"
+    >
+      <div class="section-header">
+        <div>
+          <h2>Meu Perfil Profissional e Pretensão Salarial</h2>
+          <p class="subtitle">
+            Estes dados alimentam a análise da IA, as respostas de triagem, o currículo adaptado e o preenchimento automático.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="savingProfile"
+          @click="saveProfile"
+        >
+          {{ savingProfile ? 'Salvando perfil...' : 'Salvar Perfil e Pretensão' }}
+        </button>
+      </div>
+
+      <form v-if="profile" @submit.prevent="saveProfile" class="profile-grid">
+        <fieldset class="form-card">
+          <legend>Dados Pessoais e Links</legend>
+          <div class="account-form">
+            <label>
+              Nome Completo
+              <input v-model="profile.full_name" required />
+            </label>
+            <label>
+              Título Profissional
+              <input v-model="profile.headline" required />
+            </label>
+            <div class="two-cols">
+              <label>
+                Cidade
+                <input v-model="profile.city" />
+              </label>
+              <label>
+                Estado (UF)
+                <input v-model="profile.state" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                País
+                <input v-model="profile.country" />
+              </label>
+              <label>
+                Telefone / WhatsApp
+                <input v-model="profile.phone" />
+              </label>
+            </div>
+            <label>
+              E-mail Principal
+              <input v-model="profile.email" type="email" required />
+            </label>
+            <label>
+              LinkedIn Oficial
+              <input v-model="profile.linkedin_url" type="url" placeholder="https://www.linkedin.com/in/cassiorsp/" />
+            </label>
+            <label>
+              GitHub Oficial
+              <input v-model="profile.github_url" type="url" />
+            </label>
+            <label>
+              Nível de Inglês
+              <input v-model="profile.english_level" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-card">
+          <legend>Pretensão Salarial (Regras de Análise da IA)</legend>
+          <div class="account-form">
+            <div class="two-cols">
+              <label>
+                CLT Mínimo (R$/mês)
+                <input v-model.number="profile.compensation.clt_brl_min" type="number" min="0" step="500" />
+              </label>
+              <label>
+                CLT Máximo (R$/mês)
+                <input v-model.number="profile.compensation.clt_brl_max" type="number" min="0" step="500" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Adicional PJ sobre CLT Mín. (R$)
+                <input v-model.number="profile.compensation.pj_premium_over_clt_min" type="number" min="0" step="500" />
+              </label>
+              <label>
+                Adicional PJ sobre CLT Máx. (R$)
+                <input v-model.number="profile.compensation.pj_premium_over_clt_max" type="number" min="0" step="500" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Valor Hora USD Mínimo ($/h)
+                <input v-model.number="profile.compensation.usd_hourly_min" type="number" min="0" step="1" />
+              </label>
+              <label>
+                Valor Hora USD Máximo ($/h)
+                <input v-model.number="profile.compensation.usd_hourly_max" type="number" min="0" step="1" />
+              </label>
+            </div>
+            <label>
+              Regra / Observação Salarial para a IA
+              <textarea v-model="profile.compensation.notes" rows="3"></textarea>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-card">
+          <legend>Experiência, Linha do Tempo e Bancos de Dados</legend>
+          <div class="account-form">
+            <div class="two-cols">
+              <label>
+                Anos em Arquitetura de Software
+                <input v-model.number="profile.years_experience.software_architecture" type="number" min="0" />
+              </label>
+              <label>
+                Anos com .NET / C# (desde 2003)
+                <input v-model.number="profile.years_experience.dotnet_csharp" type="number" min="0" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Programador desde o ano
+                <input v-model.number="profile.career_timeline.programming_since_year" type="number" min="1980" max="2030" />
+              </label>
+              <label>
+                Exclusivo .NET/C# desde o ano
+                <input v-model.number="profile.career_timeline.dotnet_exclusive_since_year" type="number" min="1995" max="2030" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Anos SQL Server (Avançado)
+                <input v-model.number="profile.years_experience.sql_server" type="number" min="0" />
+              </label>
+              <label>
+                Anos PostgreSQL (Avançado)
+                <input v-model.number="profile.years_experience.postgresql" type="number" min="0" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Anos Oracle (Pouco / Básico)
+                <input v-model.number="profile.years_experience.oracle" type="number" min="0" />
+              </label>
+              <label>
+                Total em Desenvolvimento (anos)
+                <input v-model.number="profile.years_experience.total_software_development" type="number" min="0" />
+              </label>
+            </div>
+            <label>
+              Tecnologias Pré-2008 (separadas por vírgula)
+              <input v-model="legacySkillsText" placeholder="PowerBuilder, FoxPro, Visual Basic, Delphi, Clipper / xBase" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-card">
+          <legend>Resumos Profissionais</legend>
+          <div class="account-form">
+            <label>
+              Resumo Profissional (Português)
+              <textarea v-model="profile.summary_pt" rows="5"></textarea>
+            </label>
+            <label>
+              Resumo Profissional (Inglês — para vagas internacionais)
+              <textarea v-model="profile.summary_en" rows="5"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary" :disabled="savingProfile">
+              {{ savingProfile ? 'Salvando perfil...' : 'Salvar Perfil e Pretensão' }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+
     <!-- Aba 4: Adicionar Credencial Manual -->
     <section
       v-show="activeTab === 'addAccount'"
@@ -442,9 +664,22 @@
     >
       <h2>Cadastrar Login de Plataforma Fechada</h2>
       <p class="subtitle">
-        Use para portais que exigem login prévio (ex.: linkedin.com, geekhunter.com.br, gupy.io, infojobs.com.br).
-        A senha é armazenada com criptografia forte no banco de dados.
+        Use para portais que exigem login prévio (ex.: geekhunter.com.br, gupy.io, linkedin.com, programathor.com.br).
+        Contas criadas automaticamente pelos robôs também aparecem na aba Contas Cadastradas (Cofre).
       </p>
+      <div class="quick-sites" role="group" aria-label="Atalhos de portais comuns">
+        <span class="filter-label">Atalhos rápidos:</span>
+        <button
+          v-for="site in popularSites"
+          :key="site"
+          type="button"
+          class="chip"
+          :class="{ active: newAccount.domain === site }"
+          @click="newAccount.domain = site"
+        >
+          {{ site }}
+        </button>
+      </div>
       <form @submit.prevent="saveManualAccount" class="account-form">
         <label>
           Domínio da Plataforma
@@ -465,6 +700,190 @@
         <button type="submit" class="btn btn-primary" :disabled="savingAccount">
           {{ savingAccount ? 'Salvando no cofre...' : 'Salvar no Cofre' }}
         </button>
+      </form>
+    </section>
+
+    <!-- Aba 5: Meu Perfil e Pretensão -->
+    <section
+      v-show="activeTab === 'profile'"
+      role="tabpanel"
+      aria-labelledby="tab-profile"
+      class="panel"
+    >
+      <div class="section-header">
+        <div>
+          <h2>Meu Perfil Profissional e Pretensão Salarial</h2>
+          <p class="subtitle">
+            Estes dados alimentam a análise da IA, as respostas de triagem, o currículo adaptado e o preenchimento automático.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="savingProfile"
+          @click="saveProfile"
+        >
+          {{ savingProfile ? 'Salvando perfil...' : 'Salvar Perfil e Pretensão' }}
+        </button>
+      </div>
+
+      <form v-if="profile" @submit.prevent="saveProfile" class="profile-grid">
+        <fieldset class="form-card">
+          <legend>Dados Pessoais e Links</legend>
+          <div class="account-form">
+            <label>
+              Nome Completo
+              <input v-model="profile.full_name" required />
+            </label>
+            <label>
+              Título Profissional
+              <input v-model="profile.headline" required />
+            </label>
+            <div class="two-cols">
+              <label>
+                Cidade
+                <input v-model="profile.city" />
+              </label>
+              <label>
+                Estado (UF)
+                <input v-model="profile.state" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                País
+                <input v-model="profile.country" />
+              </label>
+              <label>
+                Telefone / WhatsApp
+                <input v-model="profile.phone" />
+              </label>
+            </div>
+            <label>
+              E-mail Principal
+              <input v-model="profile.email" type="email" required />
+            </label>
+            <label>
+              LinkedIn Oficial
+              <input v-model="profile.linkedin_url" type="url" placeholder="https://www.linkedin.com/in/cassiorsp/" />
+            </label>
+            <label>
+              GitHub Oficial
+              <input v-model="profile.github_url" type="url" />
+            </label>
+            <label>
+              Nível de Inglês
+              <input v-model="profile.english_level" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-card">
+          <legend>Pretensão Salarial (Regras de Análise da IA)</legend>
+          <div class="account-form">
+            <div class="two-cols">
+              <label>
+                CLT Mínimo (R$/mês)
+                <input v-model.number="profile.compensation.clt_brl_min" type="number" min="0" step="500" />
+              </label>
+              <label>
+                CLT Máximo (R$/mês)
+                <input v-model.number="profile.compensation.clt_brl_max" type="number" min="0" step="500" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Adicional PJ sobre CLT Mín. (R$)
+                <input v-model.number="profile.compensation.pj_premium_over_clt_min" type="number" min="0" step="500" />
+              </label>
+              <label>
+                Adicional PJ sobre CLT Máx. (R$)
+                <input v-model.number="profile.compensation.pj_premium_over_clt_max" type="number" min="0" step="500" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Valor Hora USD Mínimo ($/h)
+                <input v-model.number="profile.compensation.usd_hourly_min" type="number" min="0" step="1" />
+              </label>
+              <label>
+                Valor Hora USD Máximo ($/h)
+                <input v-model.number="profile.compensation.usd_hourly_max" type="number" min="0" step="1" />
+              </label>
+            </div>
+            <label>
+              Regra / Observação Salarial para a IA
+              <textarea v-model="profile.compensation.notes" rows="3"></textarea>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-card">
+          <legend>Experiência, Linha do Tempo e Bancos de Dados</legend>
+          <div class="account-form">
+            <div class="two-cols">
+              <label>
+                Anos em Arquitetura de Software
+                <input v-model.number="profile.years_experience.software_architecture" type="number" min="0" />
+              </label>
+              <label>
+                Anos com .NET / C# (desde 2003)
+                <input v-model.number="profile.years_experience.dotnet_csharp" type="number" min="0" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Programador desde o ano
+                <input v-model.number="profile.career_timeline.programming_since_year" type="number" min="1980" max="2030" />
+              </label>
+              <label>
+                Exclusivo .NET/C# desde o ano
+                <input v-model.number="profile.career_timeline.dotnet_exclusive_since_year" type="number" min="1995" max="2030" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Anos SQL Server (Avançado)
+                <input v-model.number="profile.years_experience.sql_server" type="number" min="0" />
+              </label>
+              <label>
+                Anos PostgreSQL (Avançado)
+                <input v-model.number="profile.years_experience.postgresql" type="number" min="0" />
+              </label>
+            </div>
+            <div class="two-cols">
+              <label>
+                Anos Oracle (Pouco / Básico)
+                <input v-model.number="profile.years_experience.oracle" type="number" min="0" />
+              </label>
+              <label>
+                Total em Desenvolvimento (anos)
+                <input v-model.number="profile.years_experience.total_software_development" type="number" min="0" />
+              </label>
+            </div>
+            <label>
+              Tecnologias Pré-2008 (separadas por vírgula)
+              <input v-model="legacySkillsText" placeholder="PowerBuilder, FoxPro, Visual Basic, Delphi, Clipper / xBase" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-card">
+          <legend>Resumos Profissionais</legend>
+          <div class="account-form">
+            <label>
+              Resumo Profissional (Português)
+              <textarea v-model="profile.summary_pt" rows="5"></textarea>
+            </label>
+            <label>
+              Resumo Profissional (Inglês — para vagas internacionais)
+              <textarea v-model="profile.summary_en" rows="5"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary" :disabled="savingProfile">
+              {{ savingProfile ? 'Salvando perfil...' : 'Salvar Perfil e Pretensão' }}
+            </button>
+          </div>
+        </fieldset>
       </form>
     </section>
 
@@ -541,6 +960,40 @@
       </div>
     </dialog>
 
+    <!-- Modal Nativo: Confirmação de Reprocessamento em Lote -->
+    <dialog
+      ref="reprocessDialog"
+      closedby="any"
+      aria-labelledby="reprocess-dialog-title"
+      class="native-dialog dialog-sm"
+      @close="onReprocessDialogClose"
+    >
+      <div class="dialog-content">
+        <div class="modal-header">
+          <h2 id="reprocess-dialog-title">Revisar Pré-preenchimentos</h2>
+          <button type="button" class="btn btn-sm btn-outline" @click="closeReprocessDialog">Fechar</button>
+        </div>
+        <p class="dialog-message">
+          Esta ação colocará todas as vagas em <strong>Aguardando Revisão</strong>, <strong>Pronta</strong> ou
+          <strong>Erro</strong> de volta na fila para serem reavaliadas pela IA e pré-preenchidas novamente com as
+          regras atuais do seu perfil (sem alterar vagas já marcadas como <strong>Candidatada</strong>).
+        </p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" autofocus @click="closeReprocessDialog">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="reprocessingBulk"
+            @click="confirmReprocessBulk"
+          >
+            {{ reprocessingBulk ? 'Reprocessando...' : 'Confirmar Revisão' }}
+          </button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Modal Nativo: Auditoria da Vaga -->
     <dialog
       ref="auditDialog"
@@ -558,6 +1011,15 @@
             </p>
           </div>
           <div class="row-actions">
+            <button
+              v-if="auditJob.status !== 'APPLIED' && auditJob.status !== 'NEW'"
+              type="button"
+              class="btn btn-sm btn-primary"
+              :disabled="reprocessingId === auditJob.id"
+              @click="reprocessJob(auditJob.id, true)"
+            >
+              {{ reprocessingId === auditJob.id ? 'Reenviando...' : 'Reanalisar com Regras Atuais' }}
+            </button>
             <a class="btn btn-sm btn-outline" :href="auditJob.url" target="_blank" rel="noopener">
               Abrir vaga original
             </a>

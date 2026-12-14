@@ -1,27 +1,59 @@
 {
   "full_name": "Cássio Rodrigo Soares do Prado",
-  "headline": "Desenvolvedor .NET Senior | Arquiteto de Software | Consultor de TI",
+  "headline": "Desenvolvedor .NET Sênior | Arquiteto de Software | Consultor de TI",
   "city": "Itupeva",
   "state": "SP",
   "country": "Brazil",
   "phone": "(11) 99755-5199",
   "email": "cassiorsp@gmail.com",
-  "linkedin_url": "https://www.linkedin.com/in/cassiorsp",
+  "linkedin_url": "https://www.linkedin.com/in/cassiorsp/",
   "github_url": "https://github.com/cassiorsp",
   "salary_expectation_brl": 14000,
   "salary_expectation_usd_hour": 45,
+  "compensation": {
+    "clt_brl_min": 12000,
+    "clt_brl_max": 16000,
+    "clt_brl_avg": 14000,
+    "pj_premium_over_clt_min": 2000,
+    "pj_premium_over_clt_max": 5000,
+    "pj_brl_min": 14000,
+    "pj_brl_max": 21000,
+    "usd_hourly_min": 30,
+    "usd_hourly_max": 60,
+    "notes": "CLT média R$ 12k-16k analisando o escopo da vaga; PJ sempre R$ 2k-5k acima do CLT equivalente; USD/hora de $30 a $60/h conforme escopo."
+  },
   "english_level": "Leitura técnica avançada / Conversação básica",
   "resume_pdf_path": "/app/curriculos/Cassio - Curriculo.pdf",
+  "career_timeline": {
+    "programming_since_year": 1999,
+    "dotnet_since_year": 2003,
+    "dotnet_exclusive_since_year": 2008,
+    "legacy_pre_2008": [
+      "PowerBuilder",
+      "FoxPro",
+      "Visual Basic",
+      "Delphi",
+      "Clipper / xBase"
+    ],
+    "modern_focus": "Desde 2008 atuando exclusivamente com ambiente .NET, C# e ASP.NET, sempre acompanhando os lançamentos atuais do .NET."
+  },
   "years_experience": {
-    "total_ti": 21,
-    "dotnet_csharp": 11,
+    "total_software_development": 27,
+    "software_architecture": 10,
+    "dotnet_csharp": 23,
+    "dotnet_exclusive": 18,
     "dotnet_core_modern": 10,
-    "sql_server": 11,
-    "postgresql": 8,
-    "oracle": 6,
+    "sql_server": 18,
+    "postgresql": 10,
+    "oracle": 2,
     "blazor_maui": 4,
     "linux_docker": 8,
     "ia_llms_ollama_claude_mcp": 2
+  },
+  "database_proficiency": {
+    "sql_server": "Avançado (tuning, modelagem e alta disponibilidade)",
+    "postgresql": "Avançado (produção, pgvector e performance)",
+    "oracle": "Básico/Intermediário (conhecimento pontual)"
   },
   "ai_and_agentic_skills": [
     "Claude (Anthropic) & Claude Code",
@@ -66,7 +98,7 @@
       "company": "Donc Tecnologia",
       "location": "Florianópolis, SC (Remoto)",
       "period": "Junho de 2025 - Presente",
-      "highlights": "Referência técnica na arquitetura, sustentação e modernização de sistemas corporativos críticos de alta disponibilidade em C#/.NET (Clean Architecture, SOLID, CQRS, Blazor, MAUI, MVC/MVVM), tuning avançado SQL Server e Oracle, APIs RESTful e infraestrutura."
+      "highlights": "Referência técnica na arquitetura, sustentação e modernização de sistemas corporativos críticos de alta disponibilidade em C#/.NET (Clean Architecture, SOLID, CQRS, Blazor, MAUI, MVC/MVVM), tuning avançado SQL Server e PostgreSQL, APIs RESTful e infraestrutura."
     },
     {
       "role": "Desenvolvedor Full-stack C# Sênior",
@@ -80,7 +112,7 @@
       "company": "CRSP",
       "location": "Itupeva, SP",
       "period": "Janeiro de 2008 - Agosto de 2022",
-      "highlights": "Desenvolvimento customizado em C# e .NET Framework, Database Tuning no SQL Server, segurança de redes, administração de servidores Windows/Linux e automação."
+      "highlights": "Dedicação exclusiva em ambiente .NET, C# e ASP.NET desde 2008, Database Tuning no SQL Server e PostgreSQL, segurança de redes, administração de servidores Windows/Linux e automação."
     },
     {
       "role": "Monitor de Educação Profissional / Instrutor de TI",
@@ -102,6 +134,6 @@
     "Metodologias Ágeis (Scrum, Kanban)",
     "Microsoft Office Specialist (MOS)"
   ],
-  "summary_pt": "Profissional de Tecnologia com mais de 21 anos de trajetória em TI e mais de 11 anos dedicados à engenharia e desenvolvimento de software corporativo no ecossistema Microsoft (.NET, C#, ASP.NET Core, .NET 11, Blazor, MAUI). Ampla experiência em Clean Architecture, SOLID, CQRS, MVC/MVVM, tuning de bancos de dados (SQL Server, Oracle, PostgreSQL, MySQL), Docker/Linux, Cloud (Azure/AWS) e integração prática de IA generativa e agentes autônomos (Ollama, fine-tuning, RAG, Claude, Google Antigravity, MCP).",
-  "summary_en": "Senior Software Developer & .NET Architect with 21+ years in IT and 11+ years specializing in enterprise software engineering within the Microsoft ecosystem (C#, .NET Core/.NET 11, ASP.NET Core, Blazor, MAUI). Strong expertise in Clean Architecture, SOLID, CQRS, relational database tuning (SQL Server, Oracle, PostgreSQL), Linux/Docker, Cloud (Azure/AWS), and applied Generative AI & Agentic Systems (Ollama local LLMs, RAG, Claude, Google Antigravity, MCP)."
+  "summary_pt": "Programador desde 1999 (iniciando com Clipper/xBase, Delphi, Visual Basic, PowerBuilder e FoxPro), com mais de 20 anos de experiência em .NET (desde 2003), atuação exclusiva no ecossistema .NET, C# e ASP.NET desde 2008 acompanhando os lançamentos mais recentes, e 10 anos em Arquitetura de Software (Clean Architecture, SOLID, CQRS, Blazor, MAUI). Sólida experiência em SQL Server e PostgreSQL (com noções de Oracle), Docker/Linux, Cloud e integração prática de IA generativa e agentes autônomos (Ollama, RAG, Claude, Google Antigravity, MCP).",
+  "summary_en": "Software Developer since 1999 (Clipper/xBase, Delphi, Visual Basic, PowerBuilder, FoxPro) with 20+ years in .NET (since 2003), exclusive focus on .NET, C#, and ASP.NET since 2008 keeping up with the latest releases, and 10 years in Software Architecture (Clean Architecture, SOLID, CQRS, Blazor, MAUI). Strong expertise in SQL Server and PostgreSQL (plus basic Oracle), Linux/Docker, Cloud, and applied Generative AI & Agentic Systems (Ollama local LLMs, RAG, Claude, Google Antigravity, MCP)."
 }

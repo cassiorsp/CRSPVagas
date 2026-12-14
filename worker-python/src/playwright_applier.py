@@ -88,8 +88,13 @@ def _handle_auth_if_needed(
         "a:has-text('Sign up')",
         "a:has-text('Create account')",
         "a:has-text('Criar conta')",
+        "a:has-text('Cadastre-se')",
+        "a:has-text('Register')",
         "button:has-text('Sign up')",
         "button:has-text('Criar conta')",
+        "button:has-text('Cadastre-se')",
+        "button:has-text('Register')",
+        "button:has-text('Join')",
     ]:
         try:
             loc = page.locator(sel).first
@@ -239,6 +244,18 @@ def apply_or_prefill_job(
                 page,
                 ["input[name*='github']", "input[placeholder*='GitHub']"],
                 profile.get("github_url", ""),
+            )
+            salary_answer = (triage.get("screening_answers") or {}).get("salary_expectation", "")
+            _try_fill(
+                page,
+                [
+                    "input[name*='salary']",
+                    "input[name*='compensation']",
+                    "input[name*='pretensao']",
+                    "input[placeholder*='Salário']",
+                    "input[placeholder*='Salary']",
+                ],
+                str(salary_answer),
             )
             _try_fill(
                 page,

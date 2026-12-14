@@ -60,3 +60,10 @@ CREATE TABLE IF NOT EXISTS system_secrets (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS candidate_profile (
+    id INTEGER PRIMARY KEY DEFAULT 1,
+    profile JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+

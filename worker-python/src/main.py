@@ -105,7 +105,8 @@ def main() -> None:
     config = WorkerConfig.from_env()
     db = DatabaseRepository(config.database_url)
     crypto = VaultCrypto(config.fernet_key)
-    profile = config.load_profile()
+    default_profile = config.load_profile()
+    db.seed_candidate_profile_if_empty(default_profile)
 
     logger.info(
         "CRSPVagas Worker iniciado (Ollama=%s @ %s, AUTO_SUBMIT=%s)",
@@ -125,6 +126,7 @@ def main() -> None:
             last_jobspy_run = now
 
         try:
+            profile = db.get_candidate_profile() or default_profile
             process_new_jobs(config, db, crypto, profile)
         except Exception as exc:
             logger.exception("Erro no loop principal do worker: %s", exc)

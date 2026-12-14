@@ -12,7 +12,11 @@ def run_jobspy_scrape(db: DatabaseRepository) -> tuple[int, int]:
     """
     queries = [
         ("jobspy_dotnet_br", '".NET" OR "C#" Senior Remote', "Brazil"),
-        ("jobspy_dotnet_latam", '".NET" OR "C#" Architect OR Senior Remote', "USA"),
+        ("jobspy_dotnet_usa", '".NET" OR "C#" Architect OR Senior Remote', "USA"),
+        ("jobspy_dotnet_uk", '".NET" OR "C#" Senior OR Architect Remote', "UK"),
+        ("jobspy_dotnet_ca", '".NET" OR "C#" Senior OR Architect Remote', "Canada"),
+        ("jobspy_dotnet_de", '".NET" OR "C#" Senior OR Architect Remote', "Germany"),
+        ("jobspy_dotnet_es", '".NET" OR "C#" Senior OR Architect Remote', "Spain"),
     ]
 
     total_found = 0

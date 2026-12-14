@@ -28,15 +28,15 @@ fn build_searxng_dorks() -> Vec<(&'static str, &'static str)> {
     vec![
         (
             "searxng_greenhouse",
-            r#"site:boards.greenhouse.io (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "LATAM" OR "Brazil")"#,
+            r#"site:boards.greenhouse.io (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "Worldwide" OR "Anywhere" OR "LATAM" OR "Brazil")"#,
         ),
         (
             "searxng_lever",
-            r#"site:jobs.lever.co (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "LATAM" OR "Brazil")"#,
+            r#"site:jobs.lever.co (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "Worldwide" OR "Anywhere" OR "LATAM" OR "Brazil")"#,
         ),
         (
             "searxng_ashby",
-            r#"site:jobs.ashbyhq.com (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "LATAM" OR "Brazil")"#,
+            r#"site:jobs.ashbyhq.com (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "Worldwide" OR "Anywhere" OR "LATAM" OR "Brazil")"#,
         ),
         (
             "searxng_gupy",
@@ -44,11 +44,19 @@ fn build_searxng_dorks() -> Vec<(&'static str, &'static str)> {
         ),
         (
             "searxng_workable",
-            r#"site:apply.workable.com (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "LATAM" OR "Brazil")"#,
+            r#"site:apply.workable.com (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "Worldwide" OR "Anywhere" OR "LATAM" OR "Brazil")"#,
         ),
         (
             "searxng_smartrecruiters",
-            r#"site:jobs.smartrecruiters.com (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "LATAM" OR "Brazil")"#,
+            r#"site:jobs.smartrecruiters.com (".NET" OR "C#") ("Senior" OR "Architect" OR "AI") ("Remote" OR "Worldwide" OR "Anywhere" OR "LATAM" OR "Brazil")"#,
+        ),
+        (
+            "searxng_geekhunter_programathor",
+            r#"(site:geekhunter.com.br OR site:programathor.com.br) (".NET" OR "C#") ("Remoto" OR "Sênior" OR "Arquiteto")"#,
+        ),
+        (
+            "searxng_global_remote",
+            r#"(site:wellfound.com OR site:himalayas.app OR site:bairesdev.com) (".NET" OR "C#" OR "Software Architect") ("Remote" OR "Worldwide" OR "LATAM")"#,
         ),
     ]
 }
@@ -232,6 +240,112 @@ async fn query_weworkremotely(
     (engine, query, Ok(jobs))
 }
 
+async fn query_remotive(state: &AppState) -> (String, String, Result<Vec<DiscoveredJob>, String>) {
+    let engine = "remotive".to_string();
+    let query = "https://remotive.com/api/remote-jobs (filter: .NET/C#/Architect)".to_string();
+
+    let resp = match state
+        .http
+        .get("https://remotive.com/api/remote-jobs")
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => return (engine, query, Err(format!("Remotive HTTP {}", r.status()))),
+        Err(e) => return (engine, query, Err(format!("Remotive error: {e}"))),
+    };
+
+    let data: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => return (engine, query, Err(format!("Remotive JSON error: {e}"))),
+    };
+
+    let keywords = [".net", "c#", "dotnet", "architect", "backend"];
+    let mut jobs = Vec::new();
+    if let Some(arr) = data.get("jobs").and_then(|v| v.as_array()) {
+        for item in arr {
+            let title = item.get("title").and_then(|v| v.as_str()).unwrap_or("");
+            let desc = item.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            let tags: Vec<String> = item
+                .get("tags")
+                .and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|t| t.as_str().map(|s| s.to_lowercase())).collect())
+                .unwrap_or_default();
+
+            let hay = format!("{} {} {}", title.to_lowercase(), desc.to_lowercase(), tags.join(" "));
+            if keywords.iter().any(|kw| hay.contains(kw)) {
+                if let Some(url) = item.get("url").and_then(|v| v.as_str()) {
+                    jobs.push(DiscoveredJob {
+                        url: url.to_string(),
+                        title: title.to_string(),
+                        company: item
+                            .get("company_name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        location: item
+                            .get("candidate_required_location")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("Worldwide Remote")
+                            .to_string(),
+                        source: "remotive".to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    (engine, query, Ok(jobs))
+}
+
+async fn query_himalayas(state: &AppState) -> (String, String, Result<Vec<DiscoveredJob>, String>) {
+    let engine = "himalayas".to_string();
+    let query = "https://himalayas.app/jobs/api?limit=50 (filter: .NET/C#/Architect)".to_string();
+
+    let resp = match state
+        .http
+        .get("https://himalayas.app/jobs/api?limit=50")
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => return (engine, query, Err(format!("Himalayas HTTP {}", r.status()))),
+        Err(e) => return (engine, query, Err(format!("Himalayas error: {e}"))),
+    };
+
+    let data: Value = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => return (engine, query, Err(format!("Himalayas JSON error: {e}"))),
+    };
+
+    let keywords = [".net", "c#", "dotnet", "architect", "backend"];
+    let mut jobs = Vec::new();
+    if let Some(arr) = data.get("jobs").and_then(|v| v.as_array()) {
+        for item in arr {
+            let title = item.get("title").and_then(|v| v.as_str()).unwrap_or("");
+            let excerpt = item.get("excerpt").and_then(|v| v.as_str()).unwrap_or("");
+            let hay = format!("{} {}", title.to_lowercase(), excerpt.to_lowercase());
+            if keywords.iter().any(|kw| hay.contains(kw)) {
+                if let Some(url) = item.get("applicationLink").and_then(|v| v.as_str()) {
+                    jobs.push(DiscoveredJob {
+                        url: url.to_string(),
+                        title: title.to_string(),
+                        company: item
+                            .get("companyName")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        location: "Worldwide Remote".to_string(),
+                        source: "himalayas".to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    (engine, query, Ok(jobs))
+}
+
 /// Command: ExecutarVarreduraGlobalCommand
 pub async fn executar_varredura_global(state: &AppState) -> Result<ScanExecutionResult, String> {
     info!("Iniciando ExecutarVarreduraGlobalCommand...");
@@ -247,6 +361,8 @@ pub async fn executar_varredura_global(state: &AppState) -> Result<ScanExecution
     }
     futures_list.push(Box::pin(query_remoteok(state)));
     futures_list.push(Box::pin(query_weworkremotely(state)));
+    futures_list.push(Box::pin(query_remotive(state)));
+    futures_list.push(Box::pin(query_himalayas(state)));
 
     let results = join_all(futures_list).await;
 
@@ -471,6 +587,57 @@ pub async fn salvar_system_secret(
     .bind(&key)
     .bind(&encrypted)
     .bind(&payload.description)
+    .execute(&state.db)
+    .await
+    .map_err(|e| format!("DB error: {e}"))?;
+    Ok(())
+}
+
+/// Command: ReprocessarVagaCommand
+pub async fn reprocessar_vaga(state: &AppState, job_id: i32) -> Result<u64, String> {
+    let res = sqlx::query(
+        r#"
+        UPDATE job_applications
+        SET status = 'NEW', error_message = '', updated_at = NOW()
+        WHERE id = $1 AND status <> 'APPLIED'
+        "#,
+    )
+    .bind(job_id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| format!("DB error: {e}"))?;
+    Ok(res.rows_affected())
+}
+
+/// Command: ReprocessarPrePreenchidasCommand
+pub async fn reprocessar_pre_preenchidas(state: &AppState) -> Result<u64, String> {
+    let res = sqlx::query(
+        r#"
+        UPDATE job_applications
+        SET status = 'NEW', error_message = '', updated_at = NOW()
+        WHERE status IN ('NEEDS_REVIEW', 'READY', 'ERROR')
+        "#,
+    )
+    .execute(&state.db)
+    .await
+    .map_err(|e| format!("DB error: {e}"))?;
+    Ok(res.rows_affected())
+}
+
+/// Command: SalvarPerfilCandidatoCommand
+pub async fn salvar_perfil_candidato(state: &AppState, profile: Value) -> Result<(), String> {
+    if !profile.is_object() {
+        return Err("O perfil deve ser um objeto JSON válido.".to_string());
+    }
+    sqlx::query(
+        r#"
+        INSERT INTO candidate_profile (id, profile, updated_at)
+        VALUES (1, $1, NOW())
+        ON CONFLICT (id) DO UPDATE
+        SET profile = EXCLUDED.profile, updated_at = NOW()
+        "#,
+    )
+    .bind(&profile)
     .execute(&state.db)
     .await
     .map_err(|e| format!("DB error: {e}"))?;

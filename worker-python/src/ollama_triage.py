@@ -8,6 +8,56 @@ from bs4 import BeautifulSoup
 logger = logging.getLogger("crspvagas.ollama")
 
 
+def _resolve_compensation(
+    job: dict[str, Any],
+    page_text: str,
+    profile: dict[str, Any],
+) -> tuple[str, str]:
+    """Determina o modelo de contratação e calcula a pretensão dentro das faixas do perfil."""
+    comp = profile.get("compensation") or {}
+    clt_min = int(comp.get("clt_brl_min", 12000))
+    clt_max = int(comp.get("clt_brl_max", 16000))
+    clt_mid = round((clt_min + clt_max) / 2 / 500) * 500
+    pj_add_min = int(comp.get("pj_premium_over_clt_min", 2000))
+    pj_add_max = int(comp.get("pj_premium_over_clt_max", 5000))
+    pj_add_mid = round((pj_add_min + pj_add_max) / 2 / 500) * 500
+    usd_min = int(comp.get("usd_hourly_min", 30))
+    usd_max = int(comp.get("usd_hourly_max", 60))
+    usd_mid = round((usd_min + usd_max) / 2)
+
+    hay = " ".join(
+        [
+            str(job.get("title") or ""),
+            str(job.get("location") or ""),
+            str(job.get("url") or ""),
+            (page_text or "")[:2500],
+        ]
+    ).lower()
+
+    is_architect = any(k in hay for k in ("architect", "arquiteto", "principal", "staff", "lead"))
+    clt_target = min(clt_max, clt_mid + 1000) if is_architect else clt_mid
+    pj_target = clt_target + pj_add_mid
+    usd_target = min(usd_max, usd_mid + 5) if is_architect else usd_mid
+
+    has_pj = bool(re.search(r"\bpj\b|pessoa jur[ií]dica|contrata[cç][aã]o pj", hay))
+    has_clt = bool(re.search(r"\bclt\b|carteira assinada", hay))
+    has_br = any(k in hay for k in ("brasil", "brazil", "remoto", "são paulo", "gupy.io", "geekhunter"))
+    has_usd = any(k in hay for k in ("usd", "$/h", "per hour", "worldwide", "global", "usa", "united states", "uk", "canada", "europe"))
+
+    if has_pj and not has_clt:
+        return "PJ", f"R$ {pj_target:,.0f} PJ".replace(",", ".")
+    if has_clt and not has_pj:
+        return "CLT", f"R$ {clt_target:,.0f} CLT".replace(",", ".")
+    if has_usd and not has_br:
+        return "USD_HOURLY", f"USD ${usd_target}/h"
+    if has_br:
+        return (
+            "UNSPECIFIED",
+            f"R$ {clt_target:,.0f} CLT / R$ {pj_target:,.0f} PJ".replace(",", "."),
+        )
+    return "USD_HOURLY", f"USD ${usd_target}/h"
+
+
 def fetch_job_page_text(url: str) -> str:
     try:
         resp = requests.get(
@@ -38,6 +88,22 @@ def evaluate_job_with_ollama(
     Triagem Inteligente via Ollama Local (100% gratuito, qwen2.5:7b-instruct).
     Retorna score (0-100), discard (bool), reasoning (str), cover_letter (str) e screening_answers (dict).
     """
+    comp = profile.get("compensation") or {}
+    clt_min = comp.get("clt_brl_min", 12000)
+    clt_max = comp.get("clt_brl_max", 16000)
+    pj_add_min = comp.get("pj_premium_over_clt_min", 2000)
+    pj_add_max = comp.get("pj_premium_over_clt_max", 5000)
+    pj_min = comp.get("pj_brl_min", clt_min + pj_add_min)
+    pj_max = comp.get("pj_brl_max", clt_max + pj_add_max)
+    usd_min = comp.get("usd_hourly_min", 30)
+    usd_max = comp.get("usd_hourly_max", 60)
+
+    years = profile.get("years_experience") or {}
+    years_arch = years.get("software_architecture", 10)
+    years_dotnet = years.get("dotnet_csharp", 23)
+    years_total = years.get("total_software_development", 27)
+    linkedin_url = profile.get("linkedin_url", "https://www.linkedin.com/in/cassiorsp/")
+
     prompt = f"""Você é um Recrutador Técnico Sênior avaliando a aderência de uma vaga para o candidato abaixo.
 Responda ESTRITAMENTE em JSON válido, sem markdown ou texto fora do JSON.
 
@@ -53,18 +119,27 @@ Descrição extraída:
 {page_text or '(Descrição não disponível via HTTP; avalie pelo título e localização)'}
 
 REGRAS OBRIGATÓRIAS DE TRIAGEM:
-1. Avalie aderência de 0 a 100 considerando .NET, C#, Arquitetura, SQL Server/PostgreSQL/Oracle, Docker/Linux e IA/LLMs/MCP/Claude/Antigravity.
+1. Avalie aderência de 0 a 100 considerando .NET/C# (desde 2003, exclusivo desde 2008), Arquitetura de Software ({years_arch} anos), programador desde 1999 ({years_total} anos), SQL Server/PostgreSQL (avançado) e noções de Oracle, Docker/Linux e IA/LLMs/MCP/Claude/Antigravity.
 2. DESCARTE (`"discard": true`, score <= 30) se a vaga for presencial fora de Itupeva/Jundiaí/SP ou híbrida presencial obrigatória fora da região.
 3. DESCARTE (`"discard": true`, score <= 30) se exigir inglês nativo/fluente falado obrigatório sem exceção (ex: "native English required", "fluent spoken English mandatory"). ACEITE vagas em português, times LATAM, remoto assíncrono ou que exijam apenas inglês técnico/leitura avançada e conversação básica.
-4. Gere `cover_letter` curta (máx 120 palavras) no mesmo idioma da vaga (PT-BR ou EN).
-5. Gere `screening_answers` com respostas objetivas para perguntas comuns de triagem:
-   - `years_dotnet`: número de anos
-   - `years_architecture`: número de anos
+4. Gere `cover_letter` curta (máx 120 palavras) no mesmo idioma da vaga (PT-BR ou EN), citando experiências reais aderentes.
+5. Analise o tipo de contratação e complexidade da vaga para calcular `salary_expectation` seguindo ESTRITAMENTE estas faixas:
+   - Se **CLT (Brasil)**: entre R$ {clt_min} e R$ {clt_max}/mês conforme senioridade/escopo.
+   - Se **PJ (Brasil)**: sempre R$ {pj_add_min} a R$ {pj_add_max} ACIMA do equivalente CLT (faixa de R$ {pj_min} a R$ {pj_max}/mês) conforme escopo.
+   - Se **Internacional / Dólar (USD/hora)**: entre USD ${usd_min}/h e ${usd_max}/h dependendo do escopo/complexidade da vaga.
+   - Se não especificado em vaga brasileira: informe a referência CLT e PJ claramente (ex: "R$ 14.000 CLT / R$ 17.500 PJ").
+6. Gere `screening_answers` com respostas objetivas usando os dados reais do perfil:
+   - `contract_type_detected`: "CLT" | "PJ" | "USD_HOURLY" | "UNSPECIFIED"
+   - `years_dotnet`: "{years_dotnet} (desde 2003; exclusivo .NET/C# desde 2008)"
+   - `years_architecture`: "{years_arch}"
+   - `years_total_dev`: "{years_total} (programador desde 1999)"
+   - `databases`: "SQL Server e PostgreSQL (avançado); Oracle (básico/intermediário)"
+   - `linkedin_url`: "{linkedin_url}"
    - `remote_ready`: "Yes / Sim"
-   - `salary_expectation`: valor compatível com o idioma/moeda da vaga
+   - `salary_expectation`: valor calculado na regra 5
    - `english_proficiency`: descrição honesta conforme perfil
    - `ai_experience`: resumo prático (Ollama, RAG, Claude, Antigravity, MCP)
-6. Gere também adaptação honesta de currículo (`tailored_headline`, `tailored_summary`, `tailored_skills`) no idioma da vaga, destacando as experiências e projetos reais do candidato mais aderentes à vaga (sem inventar dados).
+7. Gere também adaptação honesta de currículo (`tailored_headline`, `tailored_summary`, `tailored_skills`) no idioma da vaga, destacando as experiências e projetos reais do candidato mais aderentes à vaga (sem inventar dados).
 
 FORMATO JSON EXATO:
 {{
@@ -76,10 +151,14 @@ FORMATO JSON EXATO:
   "tailored_summary": "Resumo profissional adaptado à vaga (3-5 linhas) usando apenas fatos reais do perfil",
   "tailored_skills": ["Skill 1", "Skill 2", "Skill 3"],
   "screening_answers": {{
-    "years_dotnet": "11",
-    "years_architecture": "10",
+    "contract_type_detected": "<CLT | PJ | USD_HOURLY | UNSPECIFIED>",
+    "years_dotnet": "{years_dotnet} (desde 2003; exclusivo .NET/C# desde 2008)",
+    "years_architecture": "{years_arch}",
+    "years_total_dev": "{years_total} (programador desde 1999)",
+    "databases": "SQL Server e PostgreSQL (avançado); Oracle (básico/intermediário)",
+    "linkedin_url": "{linkedin_url}",
     "remote_ready": "Yes",
-    "salary_expectation": "R$ 14.000 CLT/PJ ou USD 45/h",
+    "salary_expectation": "<valor calculado conforme regras CLT/PJ/USD>",
     "english_proficiency": "Advanced technical reading / Basic conversation",
     "ai_experience": "Local LLMs (Ollama), RAG (pgvector), Claude, Google Antigravity, MCP"
   }}
@@ -109,6 +188,21 @@ FORMATO JSON EXATO:
         screening_answers = parsed.get("screening_answers") or {}
         if not isinstance(screening_answers, dict):
             screening_answers = {"notes": str(screening_answers)}
+
+        contract_type, salary_text = _resolve_compensation(job, page_text, profile)
+        screening_answers["contract_type_detected"] = contract_type
+        screening_answers["salary_expectation"] = salary_text
+        screening_answers.setdefault("years_architecture", str(years_arch))
+        screening_answers.setdefault(
+            "years_dotnet", f"{years_dotnet} (desde 2003; exclusivo .NET/C# desde 2008)"
+        )
+        screening_answers.setdefault(
+            "years_total_dev", f"{years_total} (programador desde 1999)"
+        )
+        screening_answers.setdefault(
+            "databases", "SQL Server e PostgreSQL (avançado); Oracle (básico/intermediário)"
+        )
+        screening_answers["linkedin_url"] = linkedin_url
 
         return {
             "score": score,

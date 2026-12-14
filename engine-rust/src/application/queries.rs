@@ -188,3 +188,19 @@ pub async fn exportar_relatorio_csv(state: &AppState) -> Result<String, String> 
     let data = wtr.into_inner().map_err(|e| e.to_string())?;
     String::from_utf8(data).map_err(|e| e.to_string())
 }
+
+/// Query: ObterPerfilCandidatoQuery
+pub async fn obter_perfil_candidato(state: &AppState) -> Result<Option<serde_json::Value>, String> {
+    let row = sqlx::query("SELECT profile FROM candidate_profile WHERE id = 1")
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| format!("DB error: {e}"))?;
+
+    match row {
+        Some(r) => {
+            let profile: serde_json::Value = r.try_get("profile").map_err(|e| e.to_string())?;
+            Ok(Some(profile))
+        }
+        None => Ok(None),
+    }
+}

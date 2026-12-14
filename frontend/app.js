@@ -72,6 +72,21 @@ createApp({
         password: '',
         notes: '',
       },
+      popularSites: [
+        'geekhunter.com.br',
+        'gupy.io',
+        'linkedin.com',
+        'programathor.com.br',
+        'infojobs.com.br',
+        'bairesdev.com',
+        'wellfound.com',
+        'toptal.com',
+      ],
+      profile: null,
+      legacySkillsText: '',
+      savingProfile: false,
+      reprocessingId: null,
+      reprocessingBulk: false,
       loadingInitial: true,
       refreshing: false,
       scanning: false,
@@ -158,8 +173,125 @@ createApp({
         this.fetchSearchRuns(),
         this.fetchAccounts(),
         this.fetchSystemSecrets(),
+        this.fetchProfile(),
       ]);
       this.lastUpdatedAt = new Date();
+    },
+    async fetchProfile() {
+      const r = await fetch('/api/queries/profile');
+      if (r.ok) {
+        const data = await r.json();
+        data.compensation = data.compensation || {
+          clt_brl_min: 12000,
+          clt_brl_max: 16000,
+          pj_premium_over_clt_min: 2000,
+          pj_premium_over_clt_max: 5000,
+          usd_hourly_min: 30,
+          usd_hourly_max: 60,
+          notes: '',
+        };
+        data.career_timeline = data.career_timeline || {
+          programming_since_year: 1999,
+          dotnet_since_year: 2003,
+          dotnet_exclusive_since_year: 2008,
+          legacy_pre_2008: ['PowerBuilder', 'FoxPro', 'Visual Basic', 'Delphi', 'Clipper / xBase'],
+        };
+        data.years_experience = data.years_experience || {
+          total_software_development: 27,
+          software_architecture: 10,
+          dotnet_csharp: 23,
+          sql_server: 18,
+          postgresql: 10,
+          oracle: 2,
+        };
+        if (!this.profile) {
+          this.profile = data;
+          this.legacySkillsText = (data.career_timeline.legacy_pre_2008 || []).join(', ');
+        }
+      }
+    },
+    async saveProfile() {
+      if (!this.profile) return;
+      this.savingProfile = true;
+      try {
+        const payload = JSON.parse(JSON.stringify(this.profile));
+        payload.career_timeline.legacy_pre_2008 = this.legacySkillsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        payload.compensation.clt_brl_avg = Math.round(
+          ((payload.compensation.clt_brl_min || 0) + (payload.compensation.clt_brl_max || 0)) / 2
+        );
+        payload.compensation.pj_brl_min =
+          (payload.compensation.clt_brl_min || 0) + (payload.compensation.pj_premium_over_clt_min || 0);
+        payload.compensation.pj_brl_max =
+          (payload.compensation.clt_brl_max || 0) + (payload.compensation.pj_premium_over_clt_max || 0);
+        payload.salary_expectation_brl = payload.compensation.clt_brl_avg;
+        payload.salary_expectation_usd_hour = Math.round(
+          ((payload.compensation.usd_hourly_min || 0) + (payload.compensation.usd_hourly_max || 0)) / 2
+        );
+
+        const r = await fetch('/api/commands/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (r.ok && data.ok) {
+          this.profile = payload;
+          this.showToast('Perfil e pretensão salvos! Use "Revisar Pré-preenchidas" para atualizar vagas já processadas.');
+        } else {
+          this.showToast(data.error || 'Erro ao salvar perfil.', 'err');
+        }
+      } catch (e) {
+        this.showToast('Falha de comunicação ao salvar perfil.', 'err');
+      } finally {
+        this.savingProfile = false;
+      }
+    },
+    isAutoAccount(acc) {
+      return (acc.notes || '').toLowerCase().includes('auto-cadastro');
+    },
+    askReprocessBulk() {
+      this.$refs.reprocessDialog?.showModal();
+    },
+    closeReprocessDialog() {
+      this.$refs.reprocessDialog?.close();
+    },
+    onReprocessDialogClose() {},
+    async confirmReprocessBulk() {
+      this.reprocessingBulk = true;
+      try {
+        const r = await fetch('/api/commands/jobs/reprocess-prefilled', { method: 'POST' });
+        const data = await r.json();
+        if (r.ok && data.ok) {
+          this.showToast(`${data.requeued} vaga(s) recolocada(s) na fila para revisão com as regras atuais.`);
+          this.closeReprocessDialog();
+          await this.refreshAll();
+        } else {
+          this.showToast(data.error || 'Erro ao reprocessar vagas.', 'err');
+        }
+      } catch (e) {
+        this.showToast('Falha de comunicação ao reprocessar vagas.', 'err');
+      } finally {
+        this.reprocessingBulk = false;
+      }
+    },
+    async reprocessJob(jobId, fromModal = false) {
+      this.reprocessingId = jobId;
+      try {
+        const r = await fetch(`/api/commands/jobs/${jobId}/reprocess`, { method: 'POST' });
+        const data = await r.json();
+        if (r.ok && data.ok) {
+          this.showToast(`Vaga #${jobId} recolocada na fila para reanálise.`);
+          if (fromModal) this.closeAuditDialog();
+          await this.refreshAll();
+        } else {
+          this.showToast(data.error || 'Não foi possível reanalisar a vaga.', 'err');
+        }
+      } finally {
+        this.reprocessingId = null;
+      }
     },
     async fetchDashboard() {
       const r = await fetch('/api/queries/dashboard');

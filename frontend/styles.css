@@ -523,13 +523,75 @@ tbody tr:hover {
   color: var(--muted);
 }
 
-.account-form input {
+.account-form input,
+.account-form textarea {
   background: #0b1120;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
   font-size: 0.92rem;
+  font-family: inherit;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 16px;
+}
+
+.profile-grid .form-card {
+  max-width: 100%;
+  margin-top: 0;
+}
+
+.profile-grid legend {
+  font-weight: 700;
+  font-size: 0.96rem;
+  padding: 0 6px;
+  color: #93c5fd;
+}
+
+.two-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.quick-sites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.domain-link {
+  color: #93c5fd;
+  text-decoration: none;
+}
+
+.domain-link:hover {
+  text-decoration: underline;
+}
+
+.origin-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.origin-auto {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+.origin-manual {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
 }
 
 /* Toast Flutuante */
