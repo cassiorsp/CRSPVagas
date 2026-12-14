@@ -30,32 +30,65 @@ def _resolve_compensation(
             str(job.get("title") or ""),
             str(job.get("location") or ""),
             str(job.get("url") or ""),
+            str(job.get("source") or ""),
             (page_text or "")[:2500],
         ]
     ).lower()
 
     is_architect = any(k in hay for k in ("architect", "arquiteto", "principal", "staff", "lead"))
+    is_senior = any(k in hay for k in ("senior", "sênior", "sr.", "sr "))
     clt_target = min(clt_max, clt_mid + 1000) if is_architect else clt_mid
     pj_target = clt_target + pj_add_mid
-    usd_target = min(usd_max, usd_mid + 5) if is_architect else usd_mid
+    if is_architect:
+        usd_target = min(usd_max, usd_mid + 10)
+    elif is_senior:
+        usd_target = usd_mid
+    else:
+        usd_target = max(usd_min, usd_mid - 10)
 
     has_pj = bool(re.search(r"\bpj\b|pessoa jur[ií]dica|contrata[cç][aã]o pj", hay))
     has_clt = bool(re.search(r"\bclt\b|carteira assinada", hay))
-    has_br = any(k in hay for k in ("brasil", "brazil", "remoto", "são paulo", "gupy.io", "geekhunter"))
-    has_usd = any(k in hay for k in ("usd", "$/h", "per hour", "worldwide", "global", "usa", "united states", "uk", "canada", "europe"))
+    br_sources = {"searxng_gupy", "searxng_geekhunter_programathor", "jobspy_dotnet_br"}
+    br_indicators = (
+        "brasil",
+        "brazil",
+        ".com.br",
+        "gupy.io",
+        "geekhunter",
+        "programathor",
+        "infojobs",
+        "catho",
+        "são paulo",
+        "sao paulo",
+        "rio de janeiro",
+        "florianópolis",
+        "curitiba",
+        "belo horizonte",
+        "porto alegre",
+        "campinas",
+        "jundiaí",
+        "itupeva",
+        "r$",
+        "reais",
+    )
+    is_brazil_job = (
+        str(job.get("source") or "") in br_sources
+        or has_pj
+        or has_clt
+        or any(k in hay for k in br_indicators)
+    )
+
+    if not is_brazil_job:
+        return "USD_HOURLY", f"USD ${usd_target}/h"
 
     if has_pj and not has_clt:
         return "PJ", f"R$ {pj_target:,.0f} PJ".replace(",", ".")
     if has_clt and not has_pj:
         return "CLT", f"R$ {clt_target:,.0f} CLT".replace(",", ".")
-    if has_usd and not has_br:
-        return "USD_HOURLY", f"USD ${usd_target}/h"
-    if has_br:
-        return (
-            "UNSPECIFIED",
-            f"R$ {clt_target:,.0f} CLT / R$ {pj_target:,.0f} PJ".replace(",", "."),
-        )
-    return "USD_HOURLY", f"USD ${usd_target}/h"
+    return (
+        "UNSPECIFIED",
+        f"R$ {clt_target:,.0f} CLT / R$ {pj_target:,.0f} PJ".replace(",", "."),
+    )
 
 
 def fetch_job_page_text(url: str) -> str:
@@ -126,7 +159,7 @@ REGRAS OBRIGATÓRIAS DE TRIAGEM:
 5. Analise o tipo de contratação e complexidade da vaga para calcular `salary_expectation` seguindo ESTRITAMENTE estas faixas:
    - Se **CLT (Brasil)**: entre R$ {clt_min} e R$ {clt_max}/mês conforme senioridade/escopo.
    - Se **PJ (Brasil)**: sempre R$ {pj_add_min} a R$ {pj_add_max} ACIMA do equivalente CLT (faixa de R$ {pj_min} a R$ {pj_max}/mês) conforme escopo.
-   - Se **Internacional / Dólar (USD/hora)**: entre USD ${usd_min}/h e ${usd_max}/h dependendo do escopo/complexidade da vaga.
+   - Se **QUALQUER vaga fora do Brasil** (EUA, Europa, Canadá, Reino Unido, Worldwide, Global ou remota internacional): SEMPRE informe valor/hora em dólar entre USD ${usd_min}/h e ${usd_max}/h conforme escopo/senioridade.
    - Se não especificado em vaga brasileira: informe a referência CLT e PJ claramente (ex: "R$ 14.000 CLT / R$ 17.500 PJ").
 6. Gere `screening_answers` com respostas objetivas usando os dados reais do perfil:
    - `contract_type_detected`: "CLT" | "PJ" | "USD_HOURLY" | "UNSPECIFIED"
