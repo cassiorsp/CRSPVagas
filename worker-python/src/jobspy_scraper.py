@@ -1,6 +1,7 @@
 import logging
 from jobspy import scrape_jobs
 from .database import DatabaseRepository
+from .ollama_triage import check_brazil_eligibility
 
 logger = logging.getLogger("crspvagas.jobspy")
 
@@ -44,8 +45,13 @@ def run_jobspy_scrape(db: DatabaseRepository) -> tuple[int, int]:
                     title = str(row.get("title") or "Vaga .NET / C#").strip()
                     company = str(row.get("company") or "").strip()
                     location = str(row.get("location") or "Remote").strip()
+                    description = str(row.get("description") or "").strip()
                     site = str(row.get("site") or "jobspy").strip()
                     source = f"jobspy_{site}"
+
+                    eligible, _ = check_brazil_eligibility(title, location, description)
+                    if not eligible:
+                        continue
 
                     if db.insert_discovered_job(job_url, title, company, location, source):
                         new_saved += 1

@@ -251,6 +251,101 @@ def _resolve_compensation(
     )
 
 
+def check_brazil_eligibility(title: str, location: str, text: str) -> tuple[bool, str]:
+    """Verifica deterministicamente se a vaga aceita candidato residente no Brasil."""
+    loc = (location or "").strip().lower()
+    hay = f"{(title or '').lower()} {loc} {(text or '')[:6000].lower()}"
+
+    explicit_brazil_or_global = any(
+        kw in hay
+        for kw in (
+            "brazil",
+            "brasil",
+            "latam",
+            "latin america",
+            "south america",
+            "americas",
+            "worldwide",
+            "anywhere in the world",
+            "work from anywhere",
+            "remote anywhere",
+            "global remote",
+        )
+    )
+
+    hard_blockers = [
+        ("us only", "Restrita aos EUA (US only)"),
+        ("u.s. only", "Restrita aos EUA (U.S. only)"),
+        ("usa only", "Restrita aos EUA (USA only)"),
+        ("united states only", "Restrita aos EUA"),
+        ("us-based only", "Exige residência nos EUA"),
+        ("us residents only", "Exige residência nos EUA"),
+        ("must reside in the us", "Exige residência nos EUA"),
+        ("must reside in the united states", "Exige residência nos EUA"),
+        ("must be located in the u.s", "Exige localização nos EUA"),
+        ("must be located in the united states", "Exige localização nos EUA"),
+        ("authorized to work in the u.s", "Exige autorização de trabalho nos EUA"),
+        ("authorized to work in the united states", "Exige autorização de trabalho nos EUA"),
+        ("work authorization in the united states", "Exige autorização de trabalho nos EUA"),
+        ("us citizen", "Exige cidadania americana"),
+        ("green card", "Exige Green Card"),
+        ("w2 only", "Contratação apenas W2 (EUA)"),
+        ("no visa sponsorship", "Sem patrocínio de visto / restrição local"),
+        ("unable to sponsor", "Sem patrocínio de visto"),
+        ("will not sponsor", "Sem patrocínio de visto"),
+        ("security clearance", "Exige Security Clearance local"),
+        ("uk only", "Restrita ao Reino Unido (UK only)"),
+        ("united kingdom only", "Restrita ao Reino Unido"),
+        ("right to work in the uk", "Exige direito de trabalho no Reino Unido"),
+        ("canada only", "Restrita ao Canadá"),
+        ("work authorization in canada", "Exige autorização de trabalho no Canadá"),
+        ("must reside in canada", "Exige residência no Canadá"),
+        ("eu only", "Restrita à União Europeia"),
+        ("europe only", "Restrita à Europa"),
+        ("european union only", "Restrita à União Europeia"),
+        ("eu work permit", "Exige permissão de trabalho na UE"),
+        ("emea only", "Restrita a EMEA"),
+        ("apac only", "Restrita a APAC"),
+        ("australia only", "Restrita à Austrália"),
+        ("germany only", "Restrita à Alemanha"),
+        ("spain only", "Restrita à Espanha"),
+        ("poland only", "Restrita à Polônia"),
+        ("estonia only", "Restrita à Estônia"),
+        ("india only", "Restrita à Índia"),
+    ]
+    for pattern, reason in hard_blockers:
+        if pattern in hay:
+            return False, reason
+
+    if not explicit_brazil_or_global:
+        loc_blockers = [
+            ("remote, us", "Localização restrita aos EUA (Remote, US)"),
+            ("remote - us", "Localização restrita aos EUA (Remote - US)"),
+            ("remote (us)", "Localização restrita aos EUA"),
+            ("us remote", "Localização restrita aos EUA"),
+            ("usa remote", "Localização restrita aos EUA"),
+            ("united states", "Localização nos EUA sem menção a LATAM/Worldwide"),
+            ("remote, uk", "Localização restrita ao Reino Unido"),
+            ("remote - uk", "Localização restrita ao Reino Unido"),
+            ("uk remote", "Localização restrita ao Reino Unido"),
+            ("united kingdom", "Localização no Reino Unido sem menção a LATAM/Worldwide"),
+            ("remote, ca", "Localização restrita ao Canadá"),
+            ("canada", "Localização no Canadá sem menção a LATAM/Worldwide"),
+            ("germany", "Localização na Alemanha sem menção a LATAM/Worldwide"),
+            ("spain", "Localização na Espanha sem menção a LATAM/Worldwide"),
+            (", us", "Localização nos EUA"),
+            (", usa", "Localização nos EUA"),
+        ]
+        for pattern, reason in loc_blockers:
+            if pattern in loc:
+                return False, reason
+
+        if re.search(r",\s*(ny|ca|tx|fl|wa|il|ma|co|nc|ga|va|pa|oh|nj|az|or)(\b|,)", loc):
+            return False, f"Cidade/Estado dos EUA ({location})"
+
+    return True, ""
+
+
 def fetch_job_page_text(url: str) -> str:
     try:
         resp = requests.get(
@@ -282,6 +377,23 @@ def evaluate_job_with_ollama(
     Triagem Inteligente via Ollama Local (100% gratuito, qwen2.5:7b-instruct).
     Retorna score (0-100), discard (bool), reasoning (str), cover_letter (str) e screening_answers (dict).
     """
+    eligible, geo_reason = check_brazil_eligibility(
+        str(job.get("title") or ""),
+        str(job.get("location") or ""),
+        page_text or "",
+    )
+    if not eligible:
+        return {
+            "score": 15,
+            "discard": True,
+            "reasoning": f"Descartada automaticamente: vaga não aceita candidatura do Brasil ({geo_reason}).",
+            "cover_letter": "",
+            "tailored_headline": "",
+            "tailored_summary": "",
+            "tailored_skills": [],
+            "screening_answers": {"brazil_eligible": "No", "discard_reason": geo_reason},
+        }
+
     comp = profile.get("compensation") or {}
     clt_min = comp.get("clt_brl_min", 12000)
     clt_max = comp.get("clt_brl_max", 16000)
@@ -314,7 +426,7 @@ Descrição extraída:
 
 REGRAS OBRIGATÓRIAS DE TRIAGEM:
 1. Avalie aderência de 0 a 100 considerando .NET/C# (desde 2003, exclusivo desde 2008), Arquitetura de Software ({years_arch} anos), programador desde 1999 ({years_total} anos), SQL Server/PostgreSQL (avançado) e noções de Oracle, Docker/Linux e IA/LLMs/MCP/Claude/Antigravity.
-2. DESCARTE (`"discard": true`, score <= 30) se a vaga for presencial fora de Itupeva/Jundiaí/SP ou híbrida presencial obrigatória fora da região.
+2. DESCARTE (`"discard": true`, score <= 20) se a vaga NÃO aceitar candidatos residindo no Brasil (ex: "US only", "UK/EU/Canada residents only", "must be authorized to work in the US/EU without sponsorship", "W2 only", ou presencial fora de Itupeva/Jundiaí/SP).
 3. DESCARTE (`"discard": true`, score <= 30) se exigir inglês nativo/fluente falado obrigatório sem exceção (ex: "native English required", "fluent spoken English mandatory"). ACEITE vagas em português, times LATAM, remoto assíncrono ou que exijam apenas inglês técnico/leitura avançada e conversação básica.
 4. Gere `cover_letter` curta (máx 120 palavras) no mesmo idioma da vaga (PT-BR ou EN), citando experiências reais aderentes.
 5. Analise o tipo de contratação e complexidade da vaga para calcular `salary_expectation` seguindo ESTRITAMENTE estas faixas:

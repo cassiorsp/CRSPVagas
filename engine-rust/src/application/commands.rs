@@ -240,6 +240,102 @@ async fn query_weworkremotely(
     (engine, query, Ok(jobs))
 }
 
+fn is_brazil_eligible_location(location: &str, text: &str) -> bool {
+    let loc = location.trim().to_lowercase();
+    let hay = format!("{} {}", loc, text.to_lowercase());
+
+    let explicit_brazil_or_global = [
+        "brazil",
+        "brasil",
+        "latam",
+        "latin america",
+        "south america",
+        "worldwide",
+        "anywhere in the world",
+        "work from anywhere",
+        "remote anywhere",
+        "global remote",
+    ]
+    .iter()
+    .any(|kw| hay.contains(kw));
+
+    let hard_blockers = [
+        "us only",
+        "u.s. only",
+        "usa only",
+        "united states only",
+        "us-based only",
+        "us residents only",
+        "must reside in the us",
+        "must reside in the united states",
+        "must be located in the u.s",
+        "must be located in the united states",
+        "authorized to work in the u.s",
+        "authorized to work in the united states",
+        "us citizen",
+        "green card",
+        "w2 only",
+        "no sponsorship",
+        "unable to sponsor",
+        "will not sponsor",
+        "security clearance",
+        "uk only",
+        "united kingdom only",
+        "right to work in the uk",
+        "canada only",
+        "work authorization in canada",
+        "eu only",
+        "europe only",
+        "european union only",
+        "eu work permit",
+        "emea only",
+        "apac only",
+        "australia only",
+        "germany only",
+        "spain only",
+        "poland only",
+        "estonia only",
+        "india only",
+    ];
+    if hard_blockers.iter().any(|b| hay.contains(b)) {
+        return false;
+    }
+
+    if !explicit_brazil_or_global {
+        let loc_blockers = [
+            "remote, us",
+            "remote - us",
+            "remote (us)",
+            "us remote",
+            "usa remote",
+            "united states",
+            "remote, uk",
+            "remote - uk",
+            "uk remote",
+            "united kingdom",
+            "remote, ca",
+            "canada",
+            "germany",
+            "spain",
+            ", us",
+            ", usa",
+        ];
+        if loc_blockers.iter().any(|b| loc.contains(b)) {
+            return false;
+        }
+        // Ex.: "New York, NY" / "Tampa, FL" / "Austin, TX" sem "Worldwide/LATAM/Brazil"
+        let us_states = [
+            ", ny", ", ca", ", tx", ", fl", ", wa", ", il", ", ma", ", co",
+            ", nc", ", ga", ", va", ", pa", ", oh", ", nj", ", az", ", or",
+        ];
+        if us_states.iter().any(|st| loc.ends_with(st) || loc.contains(&format!("{st},"))) {
+            return false;
+        }
+    }
+
+    true
+}
+
 async fn query_remotive(state: &AppState) -> (String, String, Result<Vec<DiscoveredJob>, String>) {
     let engine = "remotive".to_string();
     let query = "https://remotive.com/api/remote-jobs (filter: .NET/C#/Architect)".to_string();
@@ -327,6 +423,17 @@ async fn query_himalayas(state: &AppState) -> (String, String, Result<Vec<Discov
             let hay = format!("{} {}", title.to_lowercase(), excerpt.to_lowercase());
             if keywords.iter().any(|kw| hay.contains(kw)) {
                 if let Some(url) = item.get("applicationLink").and_then(|v| v.as_str()) {
+                    let loc = item
+                        .get("locationRestrictions")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|x| x.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        })
+                        .filter(|s| !s.trim().is_empty())
+                        .unwrap_or_else(|| "Worldwide Remote".to_string());
                     jobs.push(DiscoveredJob {
                         url: url.to_string(),
                         title: title.to_string(),
@@ -335,7 +442,7 @@ async fn query_himalayas(state: &AppState) -> (String, String, Result<Vec<Discov
                             .and_then(|v| v.as_str())
                             .unwrap_or("")
                             .to_string(),
-                        location: "Worldwide Remote".to_string(),
+                        location: loc,
                         source: "himalayas".to_string(),
                     });
                 }
@@ -378,6 +485,9 @@ pub async fn executar_varredura_global(state: &AppState) -> Result<ScanExecution
                 let mut new_saved = 0usize;
 
                 for job in jobs {
+                    if !is_brazil_eligible_location(&job.location, &job.title) {
+                        continue;
+                    }
                     let (clean_url, url_hash) = normalize_and_hash_url(&job.url);
                     let res = sqlx::query(
                         r#"
