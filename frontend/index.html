@@ -11,12 +11,23 @@
   <div id="app" class="container">
     <header class="topbar">
       <div>
-        <h1>CRSPVagas</h1>
-        <p class="subtitle">Motor CQRS Rust + Triagem Ollama Local (100% Free) + Playwright + Cofre Fernet</p>
+        <div class="brand-row">
+          <h1>CRSPVagas</h1>
+          <span class="live-pill" :title="lastUpdatedText">
+            <span class="live-dot" aria-hidden="true"></span>
+            Atualização automática (15s)
+          </span>
+        </div>
+        <p class="subtitle">
+          Motor Rust (CQRS) • Triagem por IA Local (100% Gratuita) • Automação Playwright • Cofre Criptografado
+        </p>
       </div>
       <div class="actions">
-        <button class="btn btn-primary" :disabled="scanning" @click="runScanNow">
-          {{ scanning ? 'Varrendo...' : 'Executar Varredura Agora' }}
+        <button type="button" class="btn btn-outline" :disabled="refreshing" @click="manualRefresh">
+          {{ refreshing ? 'Atualizando...' : 'Atualizar Agora' }}
+        </button>
+        <button type="button" class="btn btn-primary" :disabled="scanning" @click="runScanNow">
+          {{ scanning ? 'Varrendo portais...' : 'Executar Varredura Agora' }}
         </button>
         <a class="btn btn-secondary" href="/api/queries/export/csv" download>
           Exportar Relatório CSV
@@ -24,109 +35,201 @@
       </div>
     </header>
 
-    <div v-if="toast" class="toast" :class="toastType">{{ toast }}</div>
+    <!-- Notificação flutuante acessível -->
+    <div v-if="toast" class="toast" :class="toastType" role="status" aria-live="polite">
+      <span>{{ toast }}</span>
+      <button type="button" class="toast-close" aria-label="Fechar aviso" @click="clearToast">×</button>
+    </div>
 
-    <!-- KPIs em tempo real -->
-    <section class="kpi-grid">
-      <div class="kpi-card">
-        <span class="kpi-label">Descobertas</span>
+    <!-- KPIs interativos em tempo real -->
+    <section class="kpi-grid" aria-label="Indicadores do sistema">
+      <button type="button" class="kpi-card" @click="jumpToJobs('ALL')">
+        <span class="kpi-label">Vagas Descobertas</span>
         <strong class="kpi-value">{{ dashboard.total_descobertas }}</strong>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Aprovadas IA</span>
+      </button>
+      <button type="button" class="kpi-card" @click="jumpToJobs('READY')">
+        <span class="kpi-label">Aprovadas pela IA</span>
         <strong class="kpi-value accent-blue">{{ dashboard.aprovadas_ia }}</strong>
-      </div>
-      <div class="kpi-card">
+      </button>
+      <button type="button" class="kpi-card" @click="jumpToJobs('NEEDS_REVIEW')">
         <span class="kpi-label">Pré-preenchidas</span>
         <strong class="kpi-value accent-amber">{{ dashboard.pre_preenchidas }}</strong>
-      </div>
-      <div class="kpi-card">
+      </button>
+      <button type="button" class="kpi-card" @click="jumpToJobs('APPLIED')">
         <span class="kpi-label">Candidatadas</span>
         <strong class="kpi-value accent-green">{{ dashboard.candidatadas }}</strong>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Contas Criadas</span>
+      </button>
+      <button type="button" class="kpi-card" @click="activeTab = 'accounts'">
+        <span class="kpi-label">Contas no Cofre</span>
         <strong class="kpi-value">{{ dashboard.contas_criadas }}</strong>
-      </div>
-      <div class="kpi-card">
+      </button>
+      <button type="button" class="kpi-card" @click="activeTab = 'searches'">
         <span class="kpi-label">Buscas Executadas</span>
         <strong class="kpi-value">{{ dashboard.buscas_executadas }}</strong>
-      </div>
+      </button>
     </section>
 
-    <!-- Abas -->
-    <nav class="tabs">
-      <button :class="{ active: activeTab === 'jobs' }" @click="activeTab = 'jobs'">
-        Vagas &amp; Candidaturas
-      </button>
-      <button :class="{ active: activeTab === 'searches' }" @click="activeTab = 'searches'">
-        Onde Procurou
-      </button>
-      <button :class="{ active: activeTab === 'accounts' }" @click="activeTab = 'accounts'">
-        Contas Cadastradas (Cofre)
-      </button>
-      <button :class="{ active: activeTab === 'addAccount' }" @click="activeTab = 'addAccount'">
-        Adicionar Credencial Manual
-      </button>
-    </nav>
+    <!-- Navegação por Abas -->
+    <div class="tabs-scroller">
+      <nav class="tabs" role="tablist" aria-label="Seções do painel">
+        <button
+          id="tab-jobs"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'jobs' ? 'true' : 'false'"
+          @click="activeTab = 'jobs'"
+        >
+          Vagas e Candidaturas
+          <span class="tab-count">{{ jobs.length }}</span>
+        </button>
+        <button
+          id="tab-searches"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'searches' ? 'true' : 'false'"
+          @click="activeTab = 'searches'"
+        >
+          Onde Procurou
+          <span class="tab-count">{{ searchRuns.length }}</span>
+        </button>
+        <button
+          id="tab-accounts"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'accounts' ? 'true' : 'false'"
+          @click="activeTab = 'accounts'"
+        >
+          Contas Cadastradas (Cofre)
+          <span class="tab-count">{{ accounts.length }}</span>
+        </button>
+        <button
+          id="tab-addAccount"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'addAccount' ? 'true' : 'false'"
+          @click="activeTab = 'addAccount'"
+        >
+          Adicionar Credencial Manual
+        </button>
+      </nav>
+    </div>
 
-    <!-- Aba 1: Vagas & Candidaturas -->
-    <section v-show="activeTab === 'jobs'" class="panel">
-      <div class="filter-bar">
-        <span>Filtrar status:</span>
+    <!-- Aba 1: Vagas e Candidaturas -->
+    <section
+      v-show="activeTab === 'jobs'"
+      role="tabpanel"
+      aria-labelledby="tab-jobs"
+      class="panel"
+    >
+      <div class="toolbar">
+        <div class="search-box">
+          <label for="job-search" class="sr-only">Buscar vagas por cargo, empresa, local ou fonte</label>
+          <input
+            id="job-search"
+            v-model.trim="searchQuery"
+            type="search"
+            placeholder="Buscar por cargo, empresa, local ou fonte..."
+          />
+        </div>
+        <div class="sort-box">
+          <label for="job-sort">Ordenar:</label>
+          <select id="job-sort" v-model="sortBy">
+            <option value="score_desc">Maior pontuação</option>
+            <option value="recent_desc">Mais recentes</option>
+            <option value="score_asc">Menor pontuação</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-bar" role="group" aria-label="Filtrar por situação da vaga">
+        <span class="filter-label">Situação:</span>
         <button
           v-for="st in statusOptions"
-          :key="st"
+          :key="st.value"
+          type="button"
           class="chip"
-          :class="{ active: statusFilter === st }"
-          @click="setStatusFilter(st)"
+          :class="{ active: statusFilter === st.value }"
+          @click="setStatusFilter(st.value)"
         >
-          {{ st }}
+          {{ st.label }}
         </button>
       </div>
 
-      <div class="table-wrap">
+      <div
+        v-if="loadingInitial"
+        class="empty"
+        role="status"
+        aria-live="polite"
+      >
+        Carregando vagas...
+      </div>
+
+      <div
+        v-else
+        tabindex="0"
+        role="region"
+        aria-label="Tabela de vagas e candidaturas"
+        class="table-wrap table-jobs"
+      >
         <table>
           <thead>
             <tr>
-              <th>Score</th>
-              <th>Status</th>
+              <th>Pontuação</th>
+              <th>Situação</th>
               <th>Vaga / Empresa</th>
               <th>Fonte</th>
               <th>Ações</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="job in jobs" :key="job.id">
+            <tr v-for="job in filteredJobs" :key="job.id">
               <td>
                 <span class="score-badge" :class="scoreClass(job.ai_score)">
-                  {{ job.ai_score }}
+                  {{ job.ai_score }} / 100
                 </span>
               </td>
               <td>
                 <span class="status-badge" :class="'st-' + job.status.toLowerCase()">
-                  {{ job.status }}
+                  {{ translateStatus(job.status) }}
                 </span>
               </td>
               <td>
                 <div class="job-title">{{ job.title }}</div>
-                <div class="job-meta">{{ job.company || 'Empresa N/I' }} • {{ job.location }}</div>
+                <div class="job-meta">
+                  {{ job.company || 'Empresa não informada' }} • {{ job.location || 'Local não informado' }}
+                </div>
               </td>
               <td>{{ job.source }}</td>
               <td class="row-actions">
-                <a class="btn btn-sm btn-outline" :href="job.url" target="_blank" rel="noopener">Abrir</a>
-                <button class="btn btn-sm btn-secondary" @click="openAudit(job)">Auditar</button>
+                <a class="btn btn-sm btn-outline" :href="job.url" target="_blank" rel="noopener">
+                  Abrir vaga
+                </a>
+                <button type="button" class="btn btn-sm btn-secondary" @click="openAudit(job)">
+                  Auditar
+                </button>
                 <button
                   v-if="job.status !== 'APPLIED'"
+                  type="button"
                   class="btn btn-sm btn-success"
+                  :disabled="completingId === job.id"
                   @click="completeJob(job.id)"
                 >
-                  Concluir
+                  {{ completingId === job.id ? 'Salvando...' : 'Concluir' }}
                 </button>
               </td>
             </tr>
-            <tr v-if="jobs.length === 0">
-              <td colspan="5" class="empty">Nenhuma vaga encontrada para o filtro selecionado.</td>
+            <tr v-if="filteredJobs.length === 0">
+              <td colspan="5" class="empty">
+                <p>Nenhuma vaga encontrada para os filtros aplicados.</p>
+                <button
+                  v-if="searchQuery || statusFilter !== 'ALL'"
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  @click="clearJobFilters"
+                >
+                  Limpar filtros
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -134,17 +237,27 @@
     </section>
 
     <!-- Aba 2: Onde Procurou -->
-    <section v-show="activeTab === 'searches'" class="panel">
-      <div class="table-wrap">
+    <section
+      v-show="activeTab === 'searches'"
+      role="tabpanel"
+      aria-labelledby="tab-searches"
+      class="panel"
+    >
+      <div
+        tabindex="0"
+        role="region"
+        aria-label="Histórico de buscas executadas"
+        class="table-wrap table-searches"
+      >
         <table>
           <thead>
             <tr>
-              <th>Data/Hora</th>
+              <th>Data e Hora</th>
               <th>Motor</th>
-              <th>Query / Dork</th>
-              <th>URLs</th>
-              <th>Novas</th>
-              <th>Status</th>
+              <th>Consulta de Busca</th>
+              <th>Links Encontrados</th>
+              <th>Novas Vagas</th>
+              <th>Situação</th>
             </tr>
           </thead>
           <tbody>
@@ -156,9 +269,12 @@
               <td>{{ run.new_jobs_saved }}</td>
               <td>
                 <span class="status-badge" :class="run.status === 'SUCCESS' ? 'st-applied' : 'st-error'">
-                  {{ run.status }}
+                  {{ translateSearchStatus(run.status) }}
                 </span>
               </td>
+            </tr>
+            <tr v-if="searchRuns.length === 0">
+              <td colspan="6" class="empty">Nenhuma busca registrada até o momento.</td>
             </tr>
           </tbody>
         </table>
@@ -166,16 +282,36 @@
     </section>
 
     <!-- Aba 3: Contas Cadastradas (Cofre) -->
-    <section v-show="activeTab === 'accounts'" class="panel">
-      <div class="table-wrap">
+    <section
+      v-show="activeTab === 'accounts'"
+      role="tabpanel"
+      aria-labelledby="tab-accounts"
+      class="panel"
+    >
+      <div class="section-header">
+        <div>
+          <h2>Credenciais de Portais</h2>
+          <p class="subtitle">Senhas protegidas com criptografia Fernet no PostgreSQL.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" @click="activeTab = 'addAccount'">
+          + Nova Credencial
+        </button>
+      </div>
+
+      <div
+        tabindex="0"
+        role="region"
+        aria-label="Contas cadastradas no cofre"
+        class="table-wrap table-accounts"
+      >
         <table>
           <thead>
             <tr>
               <th>Domínio</th>
-              <th>E-mail</th>
-              <th>IMAP</th>
-              <th>Notas</th>
-              <th>Senha (Cofre Fernet)</th>
+              <th>E-mail / Usuário</th>
+              <th>E-mail (IMAP)</th>
+              <th>Observações</th>
+              <th>Ações e Senha</th>
             </tr>
           </thead>
           <tbody>
@@ -187,54 +323,87 @@
                   {{ acc.imap_verified ? 'Verificado' : 'Pendente' }}
                 </span>
               </td>
-              <td>{{ acc.notes || '-' }}</td>
+              <td>{{ acc.notes || '—' }}</td>
               <td class="row-actions">
                 <span v-if="revealedPasswords[acc.id]" class="mono-secret">
                   {{ revealedPasswords[acc.id] }}
                 </span>
-                <button class="btn btn-sm btn-secondary" @click="revealPassword(acc.id)">
+                <button type="button" class="btn btn-sm btn-secondary" @click="revealPassword(acc.id)">
                   {{ revealedPasswords[acc.id] ? 'Ocultar' : 'Revelar' }}
                 </button>
                 <button
                   v-if="revealedPasswords[acc.id]"
+                  type="button"
                   class="btn btn-sm btn-outline"
-                  @click="copySecret(revealedPasswords[acc.id])"
+                  @click="copySecret(revealedPasswords[acc.id], 'Senha')"
                 >
                   Copiar
                 </button>
-                <button class="btn btn-sm btn-outline" @click="openEditAccount(acc)">Editar</button>
-                <button class="btn btn-sm btn-outline" @click="deleteAccount(acc.id)">Excluir</button>
+                <button type="button" class="btn btn-sm btn-outline" @click="openEditAccount(acc)">
+                  Editar
+                </button>
+                <button type="button" class="btn btn-sm btn-danger-outline" @click="askDeleteAccount(acc)">
+                  Excluir
+                </button>
               </td>
             </tr>
             <tr v-if="accounts.length === 0">
-              <td colspan="5" class="empty">Nenhuma conta cadastrada no cofre ainda.</td>
+              <td colspan="5" class="empty">
+                <p>Nenhuma conta cadastrada no cofre ainda.</p>
+                <button type="button" class="btn btn-sm btn-primary" @click="activeTab = 'addAccount'">
+                  Cadastrar primeira credencial
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h3 style="margin-top: 24px;">Segredos do Sistema (IMAP &amp; Alias — Criptografados Fernet)</h3>
-      <div class="table-wrap">
+      <div class="divider"></div>
+
+      <div class="section-header">
+        <div>
+          <h3>Segredos do Sistema (E-mail IMAP e Alias)</h3>
+          <p class="subtitle">Chaves utilizadas pelo robô para ler códigos de confirmação automaticamente.</p>
+        </div>
+      </div>
+
+      <div
+        tabindex="0"
+        role="region"
+        aria-label="Segredos do sistema"
+        class="table-wrap table-secrets"
+      >
         <table>
           <thead>
             <tr>
               <th>Chave</th>
               <th>Descrição</th>
-              <th>Valor</th>
+              <th>Valor Protegido</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="sec in systemSecrets" :key="sec.id">
               <td><strong>{{ sec.secret_key }}</strong></td>
-              <td>{{ sec.description || '-' }}</td>
+              <td>{{ sec.description || '—' }}</td>
               <td class="row-actions">
                 <span v-if="revealedSecrets[sec.secret_key]" class="mono-secret">
                   {{ revealedSecrets[sec.secret_key] }}
                 </span>
-                <button class="btn btn-sm btn-secondary" @click="revealSystemSecret(sec.secret_key)">
+                <button type="button" class="btn btn-sm btn-secondary" @click="revealSystemSecret(sec.secret_key)">
                   {{ revealedSecrets[sec.secret_key] ? 'Ocultar' : 'Revelar' }}
                 </button>
-                <button class="btn btn-sm btn-outline" @click="openEditSecret(sec)">Alterar</button>
+                <button
+                  v-if="revealedSecrets[sec.secret_key]"
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  @click="copySecret(revealedSecrets[sec.secret_key], 'Segredo')"
+                >
+                  Copiar
+                </button>
+                <button type="button" class="btn btn-sm btn-outline" @click="openEditSecret(sec)">
+                  Alterar
+                </button>
               </td>
             </tr>
             <tr v-if="systemSecrets.length === 0">
@@ -243,38 +412,46 @@
           </tbody>
         </table>
       </div>
-      <form @submit.prevent="saveSystemSecret" class="account-form" style="margin-top: 16px; max-width: 560px;">
-        <h4>Adicionar / Atualizar Segredo do Sistema</h4>
+
+      <form @submit.prevent="saveSystemSecret" class="account-form form-card">
+        <h4>Adicionar ou Atualizar Segredo do Sistema</h4>
         <label>
-          Chave (ex: IMAP_USER, SIGNUP_EMAIL_ALIAS, IMAP_APP_PASSWORD)
+          Chave do Sistema (ex.: IMAP_USER, SIGNUP_EMAIL_ALIAS, IMAP_APP_PASSWORD)
           <input v-model="secretForm.secret_key" placeholder="IMAP_APP_PASSWORD" required />
         </label>
         <label>
-          Valor (será criptografado com Fernet)
+          Valor (será criptografado com segurança)
           <input v-model="secretForm.value" type="password" placeholder="••••••••" required />
         </label>
         <label>
           Descrição
-          <input v-model="secretForm.description" placeholder="Senha de App Gmail para OTP" />
+          <input v-model="secretForm.description" placeholder="Senha de aplicativo do Gmail para leitura de código" />
         </label>
-        <button type="submit" class="btn btn-primary">Salvar Segredo Criptografado</button>
+        <button type="submit" class="btn btn-primary" :disabled="savingSecret">
+          {{ savingSecret ? 'Criptografando...' : 'Salvar Segredo Criptografado' }}
+        </button>
       </form>
     </section>
 
     <!-- Aba 4: Adicionar Credencial Manual -->
-    <section v-show="activeTab === 'addAccount'" class="panel form-panel">
+    <section
+      v-show="activeTab === 'addAccount'"
+      role="tabpanel"
+      aria-labelledby="tab-addAccount"
+      class="panel form-panel"
+    >
       <h2>Cadastrar Login de Plataforma Fechada</h2>
       <p class="subtitle">
         Use para portais que exigem login prévio (ex.: linkedin.com, geekhunter.com.br, gupy.io, infojobs.com.br).
-        A senha é criptografada com Fernet no PostgreSQL.
+        A senha é armazenada com criptografia forte no banco de dados.
       </p>
       <form @submit.prevent="saveManualAccount" class="account-form">
         <label>
           Domínio da Plataforma
-          <input v-model="newAccount.domain" placeholder="ex: linkedin.com" required />
+          <input v-model="newAccount.domain" placeholder="ex.: linkedin.com" required />
         </label>
         <label>
-          E-mail / Usuário
+          E-mail ou Usuário
           <input v-model="newAccount.email" type="email" placeholder="cassiorsp@gmail.com" required />
         </label>
         <label>
@@ -283,26 +460,34 @@
         </label>
         <label>
           Observações
-          <input v-model="newAccount.notes" placeholder="Login manual para perfil persistente" />
+          <input v-model="newAccount.notes" placeholder="Ex.: Conta principal para candidaturas" />
         </label>
-        <button type="submit" class="btn btn-primary">Salvar no Cofre</button>
+        <button type="submit" class="btn btn-primary" :disabled="savingAccount">
+          {{ savingAccount ? 'Salvando no cofre...' : 'Salvar no Cofre' }}
+        </button>
       </form>
     </section>
 
-    <!-- Modal de Edição de Conta -->
-    <div v-if="editAccount" class="modal-backdrop" @click.self="editAccount = null">
-      <div class="modal" style="max-width: 520px;">
+    <!-- Modal Nativo: Edição de Conta -->
+    <dialog
+      ref="editDialog"
+      closedby="any"
+      aria-labelledby="edit-dialog-title"
+      class="native-dialog dialog-sm"
+      @close="onEditDialogClose"
+    >
+      <div v-if="editAccount" class="dialog-content">
         <div class="modal-header">
-          <h3>Editar Credencial — {{ editAccount.domain }}</h3>
-          <button class="btn btn-sm btn-outline" @click="editAccount = null">Fechar</button>
+          <h2 id="edit-dialog-title">Editar Credencial — {{ editAccount.domain }}</h2>
+          <button type="button" class="btn btn-sm btn-outline" @click="closeEditDialog">Fechar</button>
         </div>
         <form @submit.prevent="updateAccount" class="account-form">
           <label>
             Domínio
-            <input v-model="editAccount.domain" required />
+            <input v-model="editAccount.domain" autofocus required />
           </label>
           <label>
-            E-mail / Usuário
+            E-mail ou Usuário
             <input v-model="editAccount.email" required />
           </label>
           <label>
@@ -313,35 +498,141 @@
             Observações
             <input v-model="editAccount.notes" />
           </label>
-          <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-outline" @click="closeEditDialog">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="savingAccount">
+              {{ savingAccount ? 'Salvando...' : 'Salvar Alterações' }}
+            </button>
+          </div>
         </form>
       </div>
-    </div>
+    </dialog>
 
-    <!-- Modal de Auditoria -->
-    <div v-if="auditJob" class="modal-backdrop" @click.self="auditJob = null">
-      <div class="modal">
+    <!-- Modal Nativo: Confirmação de Exclusão -->
+    <dialog
+      ref="deleteDialog"
+      closedby="any"
+      aria-labelledby="delete-dialog-title"
+      class="native-dialog dialog-sm"
+      @close="onDeleteDialogClose"
+    >
+      <div v-if="deleteTarget" class="dialog-content">
         <div class="modal-header">
-          <h3>Auditoria — {{ auditJob.title }}</h3>
-          <button class="btn btn-sm btn-outline" @click="auditJob = null">Fechar</button>
+          <h2 id="delete-dialog-title">Confirmar Exclusão</h2>
+          <button type="button" class="btn btn-sm btn-outline" @click="closeDeleteDialog">Fechar</button>
         </div>
-        <div class="modal-body">
-          <p><strong>Score Ollama:</strong> {{ auditJob.ai_score }} / 100</p>
-          <p><strong>Justificativa da IA:</strong> {{ auditJob.ai_reasoning || 'Sem justificativa.' }}</p>
-          <div v-if="auditJob.error_message" class="error-box">
-            <strong>Erro:</strong> {{ auditJob.error_message }}
+        <p class="dialog-message">
+          Deseja realmente remover a credencial de <strong>{{ deleteTarget.domain }}</strong>
+          ({{ deleteTarget.email }}) do cofre? Esta ação não pode ser desfeita.
+        </p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-outline" autofocus @click="closeDeleteDialog">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            :disabled="deletingAccount"
+            @click="confirmDeleteAccount"
+          >
+            {{ deletingAccount ? 'Excluindo...' : 'Confirmar Exclusão' }}
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Modal Nativo: Auditoria da Vaga -->
+    <dialog
+      ref="auditDialog"
+      closedby="any"
+      aria-labelledby="audit-dialog-title"
+      class="native-dialog"
+      @close="onAuditDialogClose"
+    >
+      <div v-if="auditJob" class="dialog-content">
+        <div class="modal-header">
+          <div>
+            <h2 id="audit-dialog-title">Auditoria — {{ auditJob.title }}</h2>
+            <p class="subtitle">
+              {{ auditJob.company || 'Empresa não informada' }} • {{ auditJob.location || 'Local não informado' }} • Fonte: {{ auditJob.source }}
+            </p>
           </div>
-          <h4>Carta de Apresentação</h4>
-          <pre class="code-box">{{ auditJob.cover_letter || 'Não gerada.' }}</pre>
-          <h4>Respostas de Triagem (JSON)</h4>
-          <pre class="code-box">{{ JSON.stringify(auditJob.screening_answers, null, 2) }}</pre>
-          <div v-if="auditJob.screenshot_path">
-            <h4>Screenshot Capturado</h4>
-            <img :src="auditJob.screenshot_path" alt="Screenshot da vaga" class="screenshot-img" />
+          <div class="row-actions">
+            <a class="btn btn-sm btn-outline" :href="auditJob.url" target="_blank" rel="noopener">
+              Abrir vaga original
+            </a>
+            <button type="button" class="btn btn-sm btn-secondary" autofocus @click="closeAuditDialog">
+              Fechar
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-body">
+          <div class="audit-summary">
+            <div class="audit-metric">
+              <span class="kpi-label">Pontuação da IA</span>
+              <span class="score-badge" :class="scoreClass(auditJob.ai_score)">
+                {{ auditJob.ai_score }} / 100
+              </span>
+            </div>
+            <div class="audit-metric">
+              <span class="kpi-label">Situação Atual</span>
+              <span class="status-badge" :class="'st-' + auditJob.status.toLowerCase()">
+                {{ translateStatus(auditJob.status) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="audit-block">
+            <h3>Justificativa da Inteligência Artificial</h3>
+            <p class="reasoning-text">{{ auditJob.ai_reasoning || 'Sem justificativa registrada.' }}</p>
+          </div>
+
+          <div v-if="auditJob.error_message" class="error-box">
+            <strong>Erro registrado:</strong> {{ auditJob.error_message }}
+          </div>
+
+          <div class="audit-block">
+            <h3>Carta de Apresentação</h3>
+            <pre class="code-box">{{ auditJob.cover_letter || 'Não gerada para esta vaga.' }}</pre>
+          </div>
+
+          <div class="audit-block">
+            <div class="section-header">
+              <h3>Respostas de Triagem</h3>
+              <button
+                v-if="hasScreeningAnswers(auditJob.screening_answers)"
+                type="button"
+                class="btn btn-sm btn-outline"
+                @click="showRawJson = !showRawJson"
+              >
+                {{ showRawJson ? 'Ver formato legível' : 'Ver código bruto' }}
+              </button>
+            </div>
+            <div v-if="!hasScreeningAnswers(auditJob.screening_answers)" class="code-box">
+              Nenhuma resposta de triagem registrada.
+            </div>
+            <pre v-else-if="showRawJson" class="code-box">{{ JSON.stringify(auditJob.screening_answers, null, 2) }}</pre>
+            <dl v-else class="qa-list">
+              <div v-for="(val, key) in auditJob.screening_answers" :key="key" class="qa-item">
+                <dt>{{ key }}</dt>
+                <dd>{{ typeof val === 'object' ? JSON.stringify(val) : val }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div v-if="auditJob.screenshot_path" class="audit-block">
+            <div class="section-header">
+              <h3>Captura de Tela da Candidatura</h3>
+              <a class="btn btn-sm btn-outline" :href="auditJob.screenshot_path" target="_blank" rel="noopener">
+                Abrir imagem inteira
+              </a>
+            </div>
+            <img :src="auditJob.screenshot_path" alt="Captura de tela da vaga" class="screenshot-img" />
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   </div>
 
   <script src="/app.js"></script>
