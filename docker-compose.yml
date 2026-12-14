@@ -1,0 +1,43 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: crspvagas-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:8888/
+
+  engine-rust:
+    build:
+      context: ./engine-rust
+    container_name: crspvagas-engine
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      - FRONTEND_DIR=/app/frontend
+      - SCREENSHOTS_DIR=/app/screenshots
+    volumes:
+      - ./frontend:/app/frontend:ro
+      - ./screenshots:/app/screenshots:rw
+    depends_on:
+      - searxng
+
+  worker-python:
+    build:
+      context: ./worker-python
+    container_name: crspvagas-worker
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - ./curriculos:/app/curriculos:rw
+      - ./screenshots:/app/screenshots:rw
+      - ./chrome_profile:/app/chrome_profile:rw
+    depends_on:
+      - engine-rust

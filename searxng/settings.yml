@@ -1,0 +1,14 @@
+use_default_settings: true
+
+server:
+  secret_key: "crspvagas-local-searxng-secret-key-change-me"
+  limiter: false
+  image_proxy: true
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "all"
+  formats:
+    - html
+    - json

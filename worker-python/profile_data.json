@@ -1,0 +1,107 @@
+{
+  "full_name": "Cássio Rodrigo Soares do Prado",
+  "headline": "Desenvolvedor .NET Senior | Arquiteto de Software | Consultor de TI",
+  "city": "Itupeva",
+  "state": "SP",
+  "country": "Brazil",
+  "phone": "(11) 99755-5199",
+  "email": "cassiorsp@gmail.com",
+  "linkedin_url": "https://www.linkedin.com/in/cassiorsp",
+  "github_url": "https://github.com/cassiorsp",
+  "salary_expectation_brl": 14000,
+  "salary_expectation_usd_hour": 45,
+  "english_level": "Leitura técnica avançada / Conversação básica",
+  "resume_pdf_path": "/app/curriculos/Cassio - Curriculo.pdf",
+  "years_experience": {
+    "total_ti": 21,
+    "dotnet_csharp": 11,
+    "dotnet_core_modern": 10,
+    "sql_server": 11,
+    "postgresql": 8,
+    "oracle": 6,
+    "blazor_maui": 4,
+    "linux_docker": 8,
+    "ia_llms_ollama_claude_mcp": 2
+  },
+  "ai_and_agentic_skills": [
+    "Claude (Anthropic) & Claude Code",
+    "Google Antigravity (AGY) IDE, Skills, MCP & Multi-Agent Workflows",
+    "Model Context Protocol (MCP) Server & Client Architecture",
+    "Local LLMs (Ollama, Qwen 2.5, Qwen 3 VL, Fine-Tuning Q6_K/GGUF, Zero-Cost AI Routing)",
+    "RAG (pgvector, nomic-embed-text, Semantic Search)",
+    "AI-Assisted Software Engineering & Autonomous Agents"
+  ],
+  "featured_projects": [
+    {
+      "name": "WDOCopilot",
+      "repo": "https://github.com/cassiorsp/wdocopilot",
+      "stack": "Rust, Python (FastAPI/WebSocket), PostgreSQL + pgvector, Redis, Ollama GPU, MCP",
+      "description": "Copiloto conversacional, visual e auditivo (estilo Jarvis) 100% self-hosted e custo zero em APIs para análise em tempo real de Mini Dólar Futuro (WDO) na B3."
+    },
+    {
+      "name": "CRSPTrade",
+      "stack": "C# / .NET, Python, MT5, SQL/PostgreSQL, Linux",
+      "description": "Plataforma de análise quantitativa, replay de mercado e automação de estratégias financeiras com modelos locais."
+    },
+    {
+      "name": "CRSPVagas",
+      "repo": "https://github.com/cassiorsp/CRSPVagas",
+      "stack": "Rust (Axum/SQLx), Python (Playwright/JobSpy), PostgreSQL, Vue.js 3, SearXNG, Ollama",
+      "description": "Sistema autônomo self-hosted com Clean Architecture + CQRS para descoberta, triagem por IA local, auto-cadastro com verificação IMAP e preenchimento de vagas."
+    }
+  ],
+  "education": [
+    {
+      "degree": "Graduação em Análise e Desenvolvimento de Sistemas",
+      "institution": "Universidade Anhembi Morumbi"
+    },
+    {
+      "degree": "Técnico em Informática",
+      "institution": "Formação Técnica"
+    }
+  ],
+  "experience": [
+    {
+      "role": "Senior Software Developer & .NET Architect",
+      "company": "Donc Tecnologia",
+      "location": "Florianópolis, SC (Remoto)",
+      "period": "Junho de 2025 - Presente",
+      "highlights": "Referência técnica na arquitetura, sustentação e modernização de sistemas corporativos críticos de alta disponibilidade em C#/.NET (Clean Architecture, SOLID, CQRS, Blazor, MAUI, MVC/MVVM), tuning avançado SQL Server e Oracle, APIs RESTful e infraestrutura."
+    },
+    {
+      "role": "Desenvolvedor Full-stack C# Sênior",
+      "company": "Paradigma Business Solutions Ltda",
+      "location": "Florianópolis, SC (Remoto)",
+      "period": "Agosto de 2022 - Junho de 2023",
+      "highlights": "Sistemas de missão crítica voltados para leilões e concessões no ambiente da B3 e setor elétrico, com foco em alta performance, integridade de dados e escalabilidade .NET."
+    },
+    {
+      "role": "Programador & Consultor de TI (Projetos e Automação)",
+      "company": "CRSP",
+      "location": "Itupeva, SP",
+      "period": "Janeiro de 2008 - Agosto de 2022",
+      "highlights": "Desenvolvimento customizado em C# e .NET Framework, Database Tuning no SQL Server, segurança de redes, administração de servidores Windows/Linux e automação."
+    },
+    {
+      "role": "Monitor de Educação Profissional / Instrutor de TI",
+      "company": "Senac São Paulo (Senac Jundiaí e Parcerias Microsoft S2B)",
+      "location": "Jundiaí, SP",
+      "period": "Agosto de 2010 - Março de 2026",
+      "highlights": "Docência e mentoria técnica em Lógica, POO, C#, ASP.NET, MVC, SQL Server e preparação para certificações Microsoft (MTA / Students to Business)."
+    }
+  ],
+  "certifications_and_courses": [
+    "Programming in C#",
+    "Developing ASP.NET MVC 5 Web Applications",
+    "Essentials of Developing Windows Store Apps Using C#",
+    "Microsoft Certified Technology / Treinamentos MTA",
+    "AWS Academy Cloud Foundations",
+    "Linux LPI 1 e LPI 2",
+    "Administering & Configuring Advanced Windows Server 2012",
+    "SQL Server (Administração e Performance)",
+    "Metodologias Ágeis (Scrum, Kanban)",
+    "Microsoft Office Specialist (MOS)"
+  ],
+  "summary_pt": "Profissional de Tecnologia com mais de 21 anos de trajetória em TI e mais de 11 anos dedicados à engenharia e desenvolvimento de software corporativo no ecossistema Microsoft (.NET, C#, ASP.NET Core, .NET 11, Blazor, MAUI). Ampla experiência em Clean Architecture, SOLID, CQRS, MVC/MVVM, tuning de bancos de dados (SQL Server, Oracle, PostgreSQL, MySQL), Docker/Linux, Cloud (Azure/AWS) e integração prática de IA generativa e agentes autônomos (Ollama, fine-tuning, RAG, Claude, Google Antigravity, MCP).",
+  "summary_en": "Senior Software Developer & .NET Architect with 21+ years in IT and 11+ years specializing in enterprise software engineering within the Microsoft ecosystem (C#, .NET Core/.NET 11, ASP.NET Core, Blazor, MAUI). Strong expertise in Clean Architecture, SOLID, CQRS, relational database tuning (SQL Server, Oracle, PostgreSQL), Linux/Docker, Cloud (Azure/AWS), and applied Generative AI & Agentic Systems (Ollama local LLMs, RAG, Claude, Google Antigravity, MCP)."
+}

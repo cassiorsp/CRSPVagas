@@ -1,0 +1,25 @@
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# Runtime Data
+chrome_profile/
+screenshots/*.png
+curriculos/*.pdf
+!curriculos/.gitkeep
+!screenshots/.gitkeep
+
+# Rust
+engine-rust/target/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
