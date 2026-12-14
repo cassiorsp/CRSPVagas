@@ -1055,7 +1055,28 @@
           </div>
 
           <div class="audit-block">
-            <h3>Carta de Apresentação</h3>
+            <div class="section-header">
+              <h3>Carta de Apresentação</h3>
+              <div class="btn-group">
+                <button
+                  v-if="auditJob.cover_letter"
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  @click="copySecret(auditJob.cover_letter, 'Carta de apresentação')"
+                >
+                  Copiar carta
+                </button>
+                <button
+                  v-if="auditJob.status !== 'APPLIED'"
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  :disabled="busyJobId === auditJob.id"
+                  @click="reprocessJob(auditJob.id, true)"
+                >
+                  Reanalisar vaga
+                </button>
+              </div>
+            </div>
             <pre class="code-box">{{ auditJob.cover_letter || 'Não gerada para esta vaga.' }}</pre>
           </div>
 

@@ -38,6 +38,7 @@ def process_new_jobs(
             profile=profile,
             job=job,
             page_text=page_text,
+            min_score=config.min_ai_score,
         )
 
         if "error" in triage:

@@ -8,6 +8,166 @@ from bs4 import BeautifulSoup
 logger = logging.getLogger("crspvagas.ollama")
 
 
+def _detect_job_language(job: dict[str, Any], page_text: str) -> str:
+    """Detecta se a vaga exige carta em 'pt-BR' ou 'en'."""
+    hay = " ".join(
+        [
+            str(job.get("title") or ""),
+            str(job.get("location") or ""),
+            str(job.get("url") or ""),
+            str(job.get("source") or ""),
+            (page_text or "")[:2500],
+        ]
+    ).lower()
+
+    pt_markers = (
+        "desenvolvedor", "arquiteto", "vaga", "remoto", "brasil", "experiência",
+        "requisitos", "conhecimento", "contratação", "salário", "benefícios",
+        "sênior", "pleno", "trabalho", "equipe", "gupy", "geekhunter", "programathor",
+    )
+    en_markers = (
+        "developer", "engineer", "architect", "remote", "requirements",
+        "responsibilities", "experience", "skills", "benefits", "team",
+        "company", "looking for", "we are", "join our",
+    )
+    pt_hits = sum(1 for m in pt_markers if m in hay)
+    en_hits = sum(1 for m in en_markers if m in hay)
+
+    if any(br in hay for br in (".com.br", "gupy.io", "geekhunter", "programathor", "brasil", "brazil")):
+        if en_hits > pt_hits + 3 and "brazil" in hay and "brasil" not in hay:
+            return "en"
+        return "pt-BR"
+    if pt_hits >= 2 and pt_hits >= en_hits:
+        return "pt-BR"
+    return "en"
+
+
+def _clean_cover_letter(text: str) -> str:
+    """Remove aspas acidentais, linhas de assunto e excesso de quebras."""
+    cleaned = (text or "").strip()
+    cleaned = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", cleaned).strip()
+    if (cleaned.startswith('"') and cleaned.endswith('"')) or (
+        cleaned.startswith("'") and cleaned.endswith("'")
+    ):
+        cleaned = cleaned[1:-1].strip()
+    lines = [ln.rstrip() for ln in cleaned.splitlines()]
+    if lines and re.match(r"^(subject|assunto)\s*:", lines[0], re.IGNORECASE):
+        lines = lines[1:]
+    if lines and re.search(r"\[[^\]]{2,40}\]", lines[0]):
+        lines[0] = "Hello," if re.search(r"\b(dear|hi|hello)\b", lines[0], re.I) else "Olá,"
+    cleaned = "\n".join(lines).strip()
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned
+
+
+def generate_human_cover_letter(
+    ollama_url: str,
+    model: str,
+    job: dict[str, Any],
+    page_text: str,
+    profile: dict[str, Any],
+    reasoning: str = "",
+) -> str:
+    """Gera carta de apresentação natural e humana (sem JSON rígido) no idioma da vaga."""
+    lang = _detect_job_language(job, page_text)
+    years = profile.get("years_experience") or {}
+    years_arch = years.get("software_architecture", 10)
+    years_dotnet = years.get("dotnet_csharp", 23)
+    linkedin_url = profile.get("linkedin_url", "https://www.linkedin.com/in/cassiorsp/")
+    full_name = profile.get("full_name", "Cássio Prado")
+    short_name = "Cássio Prado" if "Cássio" in full_name else full_name
+
+    title = str(job.get("title") or "").strip()
+    company = str(job.get("company") or "").strip()
+    location = str(job.get("location") or "").strip()
+    desc_excerpt = (page_text or "")[:2200].strip()
+
+    if lang == "pt-BR":
+        system_msg = (
+            "Você é Cássio Prado, arquiteto de software e desenvolvedor .NET sênior brasileiro. "
+            "Escreva EXCLUSIVAMENTE em Português do Brasil (PT-BR) natural e direto. "
+            "Jamais use outro idioma ou caracteres não latinos."
+        )
+        prompt = f"""Escreva uma carta de apresentação curta (90 a 130 palavras), direta e humana em Português do Brasil, em primeira pessoa, como um engenheiro sênior conversando com outro engenheiro ou tech lead.
+
+VAGA:
+- Cargo: {title}
+- Empresa: {company or '(não informada — não invente nome)'}
+- Local: {location}
+- Contexto da vaga: {desc_excerpt or reasoning or title}
+
+FATOS REAIS DO CANDIDATO (use só o que fizer sentido para a vaga):
+- Nome: {short_name} | LinkedIn: {linkedin_url}
+- Programador desde 1999; trabalha com .NET/C# desde 2003 ({years_dotnet} anos) e exclusivamente com .NET desde 2008.
+- {years_arch} anos com Arquitetura de Software, SQL Server e PostgreSQL avançados (noções de Oracle), Docker e Linux.
+- Projetos reais recentes (cite 1 só se a vaga envolver IA, automação ou arquitetura): WDOCopilot (Rust, Python, pgvector, Ollama e MCP) e CRSPTrade (C#/.NET e PostgreSQL).
+
+REGRAS:
+1. 3 parágrafos curtos e naturais. Sem listas, sem "Assunto:", sem colchetes [Empresa].
+2. Não elogie a empresa de forma genérica ("admiro a inovação da empresa"). Vá direto ao ponto técnico da vaga.
+3. PROIBIDO usar clichês: "Prezado recrutador", "Venho por meio desta", "Estou muito interessado na posição", "me torna um bom ajuste", "estou confiante em contribuir", "Fico ansioso para discutir".
+4. Feche convidando de forma leve para uma conversa técnica e assine apenas:
+{short_name}
+{linkedin_url}
+
+Responda SOMENTE com o texto final da carta em Português do Brasil."""
+    else:
+        system_msg = (
+            "You are Cássio Prado, a Brazilian Senior .NET Software Engineer & Architect. "
+            "Write EXCLUSIVELY in natural, conversational English. Never use non-Latin scripts."
+        )
+        prompt = f"""Write a short (90 to 130 words), natural, genuinely human cover letter in English, in first person, sounding like a senior engineer writing directly to a tech lead or hiring engineer.
+
+ROLE:
+- Title: {title}
+- Company: {company or '(not specified — do not invent a name)'}
+- Location: {location}
+- Role context: {desc_excerpt or reasoning or title}
+
+CANDIDATE FACTS (pick only 1-2 details that truly fit this role):
+- Name: {short_name} | LinkedIn: {linkedin_url}
+- Coding professionally since 1999; working with .NET/C# since 2003 ({years_dotnet} years) and exclusively in the .NET ecosystem since 2008.
+- {years_arch} years in Software Architecture, strong SQL Server & PostgreSQL tuning (plus Oracle basics), Docker, and Linux.
+- Real recent systems (mention briefly only if relevant to AI, automation, or architecture): WDOCopilot (Rust, Python, pgvector, Ollama, MCP) and CRSPTrade (C#/.NET & PostgreSQL).
+
+STRICT RULES:
+1. 3 short, conversational paragraphs. No bullet points, no "Subject:" line, no placeholders like [Company].
+2. Do NOT use fake flattery ("I've been following your innovative approach"). Go straight to the engineering problem/stack in the role.
+3. FORBIDDEN clichés: "Dear Hiring Manager", "To whom it may concern", "I am writing to express my keen interest", "makes me a great fit", "hit the ground running", "thrilled to apply", "I am confident I can contribute".
+4. Close warmly with a low-pressure invite for a quick technical chat and sign:
+{short_name}
+{linkedin_url}
+
+Return ONLY the final cover letter text."""
+
+    for attempt_temp in (0.45, 0.25):
+        try:
+            resp = requests.post(
+                f"{ollama_url}/api/generate",
+                json={
+                    "model": model,
+                    "system": system_msg,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": {
+                        "temperature": attempt_temp,
+                        "top_p": 0.9,
+                        "repeat_penalty": 1.06,
+                    },
+                },
+                timeout=90,
+            )
+            resp.raise_for_status()
+            letter = _clean_cover_letter(resp.json().get("response", ""))
+            if letter and not re.search(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", letter):
+                return letter
+            logger.warning("Carta continha caracteres CJK na tentativa temp=%s; tentando novamente.", attempt_temp)
+        except Exception as exc:
+            logger.warning("Falha ao gerar carta humanizada para vaga %s: %s", job.get("id"), exc)
+            return ""
+    return ""
+
+
 def _resolve_compensation(
     job: dict[str, Any],
     page_text: str,
@@ -116,6 +276,7 @@ def evaluate_job_with_ollama(
     profile: dict[str, Any],
     job: dict[str, Any],
     page_text: str,
+    min_score: int = 50,
 ) -> dict[str, Any]:
     """
     Triagem Inteligente via Ollama Local (100% gratuito, qwen2.5:7b-instruct).
@@ -217,7 +378,18 @@ FORMATO JSON EXATO:
         score = max(0, min(100, int(parsed.get("score", 0))))
         discard = bool(parsed.get("discard", False))
         reasoning = str(parsed.get("reasoning", "")).strip()
-        cover_letter = str(parsed.get("cover_letter", "")).strip()
+        cover_letter = _clean_cover_letter(str(parsed.get("cover_letter", "")))
+        if not discard and score >= min_score:
+            human_letter = generate_human_cover_letter(
+                ollama_url=ollama_url,
+                model=model,
+                job=job,
+                page_text=page_text,
+                profile=profile,
+                reasoning=reasoning,
+            )
+            if human_letter:
+                cover_letter = human_letter
         screening_answers = parsed.get("screening_answers") or {}
         if not isinstance(screening_answers, dict):
             screening_answers = {"notes": str(screening_answers)}
