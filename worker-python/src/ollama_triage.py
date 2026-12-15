@@ -175,14 +175,16 @@ def _resolve_compensation(
 ) -> tuple[str, str]:
     """Determina o modelo de contratação e calcula a pretensão dentro das faixas do perfil."""
     comp = profile.get("compensation") or {}
-    clt_min = int(comp.get("clt_brl_min", 12000))
-    clt_max = int(comp.get("clt_brl_max", 16000))
+    if not comp.get("clt_brl_min") and not comp.get("usd_hourly_min"):
+        return "NEGOTIABLE", "A combinar / Negotiable"
+    clt_min = int(comp.get("clt_brl_min", 0))
+    clt_max = int(comp.get("clt_brl_max", clt_min))
     clt_mid = round((clt_min + clt_max) / 2 / 500) * 500
-    pj_add_min = int(comp.get("pj_premium_over_clt_min", 2000))
-    pj_add_max = int(comp.get("pj_premium_over_clt_max", 5000))
+    pj_add_min = int(comp.get("pj_premium_over_clt_min", 0))
+    pj_add_max = int(comp.get("pj_premium_over_clt_max", pj_add_min))
     pj_add_mid = round((pj_add_min + pj_add_max) / 2 / 500) * 500
-    usd_min = int(comp.get("usd_hourly_min", 30))
-    usd_max = int(comp.get("usd_hourly_max", 60))
+    usd_min = int(comp.get("usd_hourly_min", 0))
+    usd_max = int(comp.get("usd_hourly_max", usd_min))
     usd_mid = round((usd_min + usd_max) / 2)
 
     hay = " ".join(
@@ -395,14 +397,14 @@ def evaluate_job_with_ollama(
         }
 
     comp = profile.get("compensation") or {}
-    clt_min = comp.get("clt_brl_min", 12000)
-    clt_max = comp.get("clt_brl_max", 16000)
-    pj_add_min = comp.get("pj_premium_over_clt_min", 2000)
-    pj_add_max = comp.get("pj_premium_over_clt_max", 5000)
+    clt_min = comp.get("clt_brl_min", 0)
+    clt_max = comp.get("clt_brl_max", 0)
+    pj_add_min = comp.get("pj_premium_over_clt_min", 0)
+    pj_add_max = comp.get("pj_premium_over_clt_max", 0)
     pj_min = comp.get("pj_brl_min", clt_min + pj_add_min)
     pj_max = comp.get("pj_brl_max", clt_max + pj_add_max)
-    usd_min = comp.get("usd_hourly_min", 30)
-    usd_max = comp.get("usd_hourly_max", 60)
+    usd_min = comp.get("usd_hourly_min", 0)
+    usd_max = comp.get("usd_hourly_max", 0)
 
     years = profile.get("years_experience") or {}
     years_arch = years.get("software_architecture", 10)
@@ -433,7 +435,7 @@ REGRAS OBRIGATÓRIAS DE TRIAGEM:
    - Se **CLT (Brasil)**: entre R$ {clt_min} e R$ {clt_max}/mês conforme senioridade/escopo.
    - Se **PJ (Brasil)**: sempre R$ {pj_add_min} a R$ {pj_add_max} ACIMA do equivalente CLT (faixa de R$ {pj_min} a R$ {pj_max}/mês) conforme escopo.
    - Se **QUALQUER vaga fora do Brasil** (EUA, Europa, Canadá, Reino Unido, Worldwide, Global ou remota internacional): SEMPRE informe valor/hora em dólar entre USD ${usd_min}/h e ${usd_max}/h conforme escopo/senioridade.
-   - Se não especificado em vaga brasileira: informe a referência CLT e PJ claramente (ex: "R$ 14.000 CLT / R$ 17.500 PJ").
+   - Se não especificado em vaga brasileira: informe a referência CLT e PJ claramente (informando referência CLT e PJ configuradas no cofre privado).
 6. Gere `screening_answers` com respostas objetivas usando os dados reais do perfil:
    - `contract_type_detected`: "CLT" | "PJ" | "USD_HOURLY" | "UNSPECIFIED"
    - `years_dotnet`: "{years_dotnet} (desde 2003; exclusivo .NET/C# desde 2008)"

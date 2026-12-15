@@ -48,4 +48,9 @@ class WorkerConfig:
 
     def load_profile(self) -> dict:
         with self.profile_path.open("r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+        local_override = self.profile_path.with_name("profile_data.local.json")
+        if local_override.is_file():
+            with local_override.open("r", encoding="utf-8") as lf:
+                data.update(json.load(lf))
+        return data

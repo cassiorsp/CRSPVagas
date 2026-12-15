@@ -182,12 +182,12 @@ createApp({
       if (r.ok) {
         const data = await r.json();
         data.compensation = data.compensation || {
-          clt_brl_min: 12000,
-          clt_brl_max: 16000,
-          pj_premium_over_clt_min: 2000,
-          pj_premium_over_clt_max: 5000,
-          usd_hourly_min: 30,
-          usd_hourly_max: 60,
+          clt_brl_min: null,
+          clt_brl_max: null,
+          pj_premium_over_clt_min: null,
+          pj_premium_over_clt_max: null,
+          usd_hourly_min: null,
+          usd_hourly_max: null,
           notes: '',
         };
         data.career_timeline = data.career_timeline || {

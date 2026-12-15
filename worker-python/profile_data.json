@@ -8,20 +8,6 @@
   "email": "cassiorsp@gmail.com",
   "linkedin_url": "https://www.linkedin.com/in/cassiorsp/",
   "github_url": "https://github.com/cassiorsp",
-  "salary_expectation_brl": 14000,
-  "salary_expectation_usd_hour": 45,
-  "compensation": {
-    "clt_brl_min": 12000,
-    "clt_brl_max": 16000,
-    "clt_brl_avg": 14000,
-    "pj_premium_over_clt_min": 2000,
-    "pj_premium_over_clt_max": 5000,
-    "pj_brl_min": 14000,
-    "pj_brl_max": 21000,
-    "usd_hourly_min": 30,
-    "usd_hourly_max": 60,
-    "notes": "CLT média R$ 12k-16k analisando o escopo da vaga; PJ sempre R$ 2k-5k acima do CLT equivalente; USD/hora de $30 a $60/h conforme escopo."
-  },
   "english_level": "Leitura técnica avançada / Conversação básica",
   "resume_pdf_path": "/app/curriculos/Cassio - Curriculo.pdf",
   "career_timeline": {

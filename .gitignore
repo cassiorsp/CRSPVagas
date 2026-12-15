@@ -26,3 +26,4 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+worker-python/profile_data.local.json
